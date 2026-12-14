@@ -6,6 +6,7 @@ use anyhow::Result;
 use assert_cmd::prelude::*;
 use cmd_lib::run_cmd;
 use indoc::indoc;
+use predicates::prelude::*;
 use sealed_test::prelude::*;
 
 #[sealed_test]
@@ -160,6 +161,163 @@ fn verify_with_unknown_commit_type_fails() -> Result<()> {
         // Assert
         .assert()
         .failure();
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_unknown_commit_type_lists_allowed_types() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "bad: commit message";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("Commit type `bad` not allowed"))
+        .stderr(predicates::str::contains(
+            "Allowed types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test",
+        ))
+        .stderr(predicates::str::contains("[commit_types]"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_unknown_commit_type_lists_custom_types() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let settings = indoc!(
+        r#"
+        [commit_types]
+        hotfix = { changelog_title = "Hotfixes" }
+        docs = {}
+        "#
+    );
+    std::fs::write("cog.toml", settings)?;
+    let message = "bad: commit message";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Allowed types: build, chore, ci, feat, fix, hotfix, perf, refactor, revert, style, test",
+        ));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_unknown_commit_type_suggests_closest_type() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "feature: add a thing";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains("Did you mean `feat`?"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_missing_separator_explains_expected_format() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "bad commit message";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Missing commit type separator `:`",
+        ))
+        .stderr(predicates::str::contains(
+            "Expected format: <type>[(<scope>)][!]: <description>",
+        ))
+        .stderr(predicates::str::contains("Allowed types: build, chore"))
+        .stderr(predicates::str::contains("expected scope or type_separator").not())
+        .stderr(predicates::str::contains("Caused by").not());
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_missing_separator_after_known_type_suggests_fix() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "fix the login page";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Did you mean `fix: the login page`?",
+        ));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_invalid_scope_lists_allowed_scopes() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", r#"scopes = ["api", "cli"]"#)?;
+    let message = "feat(invalid): a commit message";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit scope `invalid` not allowed",
+        ))
+        .stderr(predicates::str::contains("Allowed scopes: api, cli"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_scope_with_scopes_disabled_says_so() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", "scopes = []")?;
+    let message = "feat(api): a commit message";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "No scopes are allowed: `scopes` is empty in cog.toml",
+        ));
 
     Ok(())
 }

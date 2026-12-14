@@ -11,15 +11,28 @@ It will not create any commit.
 
 ```bash
 ❯ cog verify "Your Mother Was A Hamster, And Your Father Smelt Of Elderberries"
-Error: Missing commit type separator `:`
+Error: Invalid commit message
+	Error: Missing commit type separator `:`
 
-Caused by:
-     --> 1:5
-      |
-    1 | Your Mother Was A Hamster, And Your Father Smelt Of Elderberries
-      |     ^---
-      |
-      = expected scope or type_separator
+	1 | Your Mother Was A Hamster, And Your Father Smelt Of Elderberries
+	  |     ^
+
+	Expected format: <type>[(<scope>)][!]: <description>
+	Allowed types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+```
+
+Error messages take your `cog.toml` into account: the allowed commit types include your custom
+[`commit_types`](../reference/config.md#commit-types), the allowed [`scopes`](../reference/config.md#scopes) are listed
+when a scope is rejected, and a fix is suggested when the intent is clear:
+
+```bash
+❯ cog verify "feature: add lightcycle battles"
+Error: Invalid commit message
+	Commit message: 'feature: add lightcycle battles'
+	Error: Commit type `feature` not allowed
+	Allowed types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
+	Did you mean `feat`?
+	To allow `feature`, declare it under [commit_types] in cog.toml
 ```
 
 ## Reading from a file
