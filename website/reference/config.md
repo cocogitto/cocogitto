@@ -1,6 +1,7 @@
 # Configuration reference
 
-The config reference list all value that can be set in the `cog.toml` file at the root of a repository.
+The config reference list all value that can be set in the `cog.toml` file at the root of a repository,
+or in `.config/cog.toml` when there is no `cog.toml` at the root.
 
 ## `Settings`
 - **Description :** Configuration structure for the Cocogitto tool.
@@ -67,6 +68,11 @@ template = "null"
 [commit_types]
 ```
 
+## `description_case`
+- **Description :** Require the commit description to start with a `lowercase` or an `uppercase` letter.
+ Descriptions starting with a non-letter character are always accepted.
+ When unset, any case is accepted.
+
 ## `disable_bump_commit`
 - **Description :** Whether to create a bump commit or not.
 - **Type :** `Boolean`
@@ -81,6 +87,14 @@ disable_bump_commit = false
 - **Default :**
 ```toml
 disable_changelog = false
+```
+
+## `disallow_trailing_whitespace`
+- **Description :** Reject commits whose summary line (the first line) ends with whitespace.
+- **Type :** `Boolean`
+- **Default :**
+```toml
+disallow_trailing_whitespace = false
 ```
 
 ## `from_latest_tag`
@@ -339,6 +353,15 @@ path = "CHANGELOG.md"
 - **Description :** Specify a sort order attribute for this commit type.
 - **Type :** `Integer | Null`
 
+
+## DescriptionCase
+- **Description :** The case the first letter of a commit description must have.
+
+  **Example :**
+ ```toml
+ description_case = "lowercase"
+ ```
+- **Possible values :** `lowercase`, `uppercase`
 
 ## GitHook
 - **Description :** A GitHook can be defined either as a script string that will be executed directly,

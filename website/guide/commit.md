@@ -47,15 +47,14 @@ Using `cog commit` should prevent a wide range of errors in your conventional co
 
 ```bash
 ❯ cog commit feat "add ability to parse arrays" "sco(pe"
-Error: A scope value cannot contain inner parenthesis
+Error: Invalid commit message
+	Error: A scope value must not contains inner parenthesis
 
-Caused by:
-     --> 1:9
-      |
-    1 | feat(sco(pe): add ability to parse arrays
-      |         ^---
-      |
-      = expected no_parenthesis
+	1 | feat(sco(pe): add ability to parse arrays
+	  |         ^
+
+	Expected format: <type>[(<scope>)][!]: <description>
+	A scope goes in parentheses right after the type, with no whitespace or nested parentheses, e.g. `feat(api): add pagination`
 ```
 
 ## Breaking changes
@@ -117,6 +116,31 @@ GitHub automatically link issues prefixed with a hash.
 ```
 
 :::
+
+## Commit summary rules
+
+You can make `cog commit`, `cog verify` and `cog check` stricter about the summary line (the first line of the commit
+message) with these options in your `cog.toml`:
+
+```toml
+# Reject a summary line that ends with whitespace
+disallow_trailing_whitespace = true
+
+# Require the description to start with a lowercase letter ("uppercase" is also available)
+description_case = "lowercase"
+```
+
+Both are disabled by default. A description starting with a non-letter character, such as a digit or a backtick,
+is always accepted by `description_case`.
+
+```bash
+❯ cog verify "feat(parser): Add ability to parse arrays"
+Error: Invalid commit message
+	Commit message: 'feat(parser): Add ability to parse arrays'
+	Error: Commit description must start with a lowercase letter
+	Did you mean `feat(parser): add ability to parse arrays`?
+	The description case is set by `description_case` in cog.toml
+```
 
 ## Custom commit types
 

@@ -533,3 +533,142 @@ fn verify_stdin_fails() -> Result<()> {
 
     Ok(())
 }
+
+#[sealed_test]
+fn verify_trailing_whitespace_is_allowed_by_default() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "feat: add login ";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_trailing_whitespace_in_summary_fails_when_disallowed() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", "disallow_trailing_whitespace = true")?;
+    let message = "feat: add login\t";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit summary ends with trailing whitespace",
+        ))
+        .stderr(predicates::str::contains("disallow_trailing_whitespace"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_trailing_whitespace_in_body_is_allowed_when_disallowed_in_summary() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", "disallow_trailing_whitespace = true")?;
+    let message = "feat: add login\n\nA body line with trailing whitespace ";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_uppercase_description_fails_when_lowercase_required() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", r#"description_case = "lowercase""#)?;
+    let message = "feat(api): Add login";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit description must start with a lowercase letter",
+        ))
+        .stderr(predicates::str::contains(
+            "Did you mean `feat(api): add login`?",
+        ))
+        .stderr(predicates::str::contains("description_case"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_lowercase_description_fails_when_uppercase_required() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", r#"description_case = "uppercase""#)?;
+    let message = "feat: add login";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit description must start with an uppercase letter",
+        ))
+        .stderr(predicates::str::contains("Did you mean `feat: Add login`?"));
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_description_starting_with_non_letter_passes_case_rule() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", r#"description_case = "uppercase""#)?;
+    let message = "feat: `cog verify` reports trailing whitespace";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}
+
+#[sealed_test]
+fn verify_any_description_case_is_allowed_by_default() -> Result<()> {
+    // Arrange
+    git_init()?;
+    let message = "feat: Add login";
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("verify")
+        .arg(message)
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}

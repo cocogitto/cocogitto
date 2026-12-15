@@ -1,5 +1,5 @@
-use crate::get_config_path;
 use crate::git::repository::Repository;
+use crate::resolve_config_path;
 use crate::settings::Settings;
 use anyhow::anyhow;
 use log::info;
@@ -34,9 +34,14 @@ pub fn init<S: AsRef<Path> + ?Sized>(path: &S) -> anyhow::Result<()> {
     };
 
     let settings = Settings::default();
-    let settings_path = path.join(get_config_path());
+    let config_path = resolve_config_path(path);
+    let settings_path = path.join(&config_path);
     if settings_path.exists() {
-        eprint!("Found {} in {:?}, Nothing to do", get_config_path(), &path);
+        eprint!(
+            "Found {} in {:?}, Nothing to do",
+            config_path.display(),
+            path
+        );
         exit(1);
     } else {
         std::fs::write(
@@ -44,7 +49,7 @@ pub fn init<S: AsRef<Path> + ?Sized>(path: &S) -> anyhow::Result<()> {
             toml::to_string(&settings).map_err(|err| {
                 anyhow!(
                     "failed to serialize {}\n\ncause: {}",
-                    get_config_path(),
+                    config_path.display(),
                     err
                 )
             })?,
