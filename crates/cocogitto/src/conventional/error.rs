@@ -1,4 +1,6 @@
+use crate::conventional::commit::NOT_COMMITTED;
 use crate::git::error::{Git2Error, TagError};
+use crate::settings::DescriptionCase;
 use crate::{COMMITS_METADATA, SETTINGS};
 use colored::Colorize;
 use conventional_commit_parser::error::{ParseError, ParseErrorKind};
@@ -27,6 +29,18 @@ pub enum ConventionalCommitError {
         summary: String,
         scope: String,
         author: String,
+    },
+    TrailingWhitespace {
+        oid: String,
+        summary: String,
+        author: String,
+    },
+    DescriptionCase {
+        oid: String,
+        summary: String,
+        author: String,
+        case: DescriptionCase,
+        suggestion: String,
     },
     ParseError(ParseError),
 }
@@ -85,7 +99,6 @@ impl From<fmt::Error> for BumpError {
     }
 }
 
-const NOT_COMMITTED: &str = "not committed";
 const EXPECTED_FORMAT: &str = "<type>[(<scope>)][!]: <description>";
 const EXPECTED_FOOTER_FORMAT: &str = "<token>: <value> or <token> #<value>";
 
@@ -131,6 +144,37 @@ impl Display for ConventionalCommitError {
                     scope.red()
                 )?;
                 let hints = scope_hints(SETTINGS.commit_scopes().as_deref());
+                write_hints(f, &hints, "\t")
+            }
+            ConventionalCommitError::TrailingWhitespace {
+                oid,
+                summary,
+                author,
+            } => {
+                write_header(f, oid, author, summary)?;
+                writeln!(
+                    f,
+                    "\t{}Commit summary ends with trailing whitespace",
+                    "Error: ".yellow().bold(),
+                )?;
+                let hints = trailing_whitespace_hints(summary);
+                write_hints(f, &hints, "\t")
+            }
+            ConventionalCommitError::DescriptionCase {
+                oid,
+                summary,
+                author,
+                case,
+                suggestion,
+            } => {
+                write_header(f, oid, author, summary)?;
+                writeln!(
+                    f,
+                    "\t{}Commit description must start with {} letter",
+                    "Error: ".yellow().bold(),
+                    case_article(*case),
+                )?;
+                let hints = description_case_hints(suggestion);
                 write_hints(f, &hints, "\t")
             }
             ConventionalCommitError::ParseError(err) => {
@@ -275,6 +319,28 @@ fn commit_type_hints(commit_type: &str, allowed_types: &[String]) -> Vec<String>
     hints
 }
 
+fn trailing_whitespace_hints(summary: &str) -> Vec<String> {
+    vec![
+        format!("Did you mean `{}`?", summary.trim_end()),
+        "Trailing whitespace is disallowed by `disallow_trailing_whitespace` in cog.toml"
+            .to_string(),
+    ]
+}
+
+fn case_article(case: DescriptionCase) -> String {
+    match case {
+        DescriptionCase::Lowercase => "a lowercase".to_string(),
+        DescriptionCase::Uppercase => "an uppercase".to_string(),
+    }
+}
+
+fn description_case_hints(suggestion: &str) -> Vec<String> {
+    vec![
+        format!("Did you mean `{suggestion}`?"),
+        "The description case is set by `description_case` in cog.toml".to_string(),
+    ]
+}
+
 fn scope_hints(allowed_scopes: Option<&[String]>) -> Vec<String> {
     match allowed_scopes {
         Some([]) => vec!["No scopes are allowed: `scopes` is empty in cog.toml".to_string()],
@@ -309,7 +375,7 @@ fn suggest_missing_whitespace(line: &str) -> Option<String> {
 
 /// Find the allowed value closest to `input`: a case-insensitive match, a prefix
 /// (`feature` -> `feat`) or a value within a small edit distance (`chroe` -> `chore`).
-fn closest_match<'a>(input: &str, candidates: &'a [String]) -> Option<&'a str> {
+pub(crate) fn closest_match<'a>(input: &str, candidates: &'a [String]) -> Option<&'a str> {
     let input = input.to_lowercase();
     if input.is_empty() {
         return None;
@@ -562,5 +628,54 @@ mod test {
 
         // Assert
         assert_that!(closest).is_none();
+    }
+
+    #[test]
+    fn trailing_whitespace_hints_suggest_trimmed_summary() {
+        // Act
+        let hints = trailing_whitespace_hints("feat: add login \t");
+
+        // Assert
+        assert_that!(hints).contains("Did you mean `feat: add login`?".to_string());
+        assert_that!(hints.join("\n")).contains("disallow_trailing_whitespace");
+    }
+
+    #[test]
+    fn description_case_error_names_expected_case() {
+        // Arrange
+        let error = ConventionalCommitError::DescriptionCase {
+            oid: "abc123".to_string(),
+            summary: "feat: add login".to_string(),
+            author: "Tom".to_string(),
+            case: DescriptionCase::Uppercase,
+            suggestion: "feat: Add login".to_string(),
+        };
+
+        // Act
+        let message = error.to_string();
+
+        // Assert
+        assert_that!(message).contains("Errored commit: abc123 <Tom>");
+        assert_that!(message).contains("must start with an uppercase letter");
+        assert_that!(message).contains("Did you mean `feat: Add login`?");
+        assert_that!(message).contains("description_case");
+    }
+
+    #[test]
+    fn trailing_whitespace_error_shows_summary_with_whitespace() {
+        // Arrange
+        let error = ConventionalCommitError::TrailingWhitespace {
+            oid: NOT_COMMITTED.to_string(),
+            summary: "feat: add login ".to_string(),
+            author: "Tom".to_string(),
+        };
+
+        // Act
+        let message = error.to_string();
+
+        // Assert
+        assert_that!(message).contains("Invalid commit message");
+        assert_that!(message).contains("'feat: add login '");
+        assert_that!(message).contains("Commit summary ends with trailing whitespace");
     }
 }

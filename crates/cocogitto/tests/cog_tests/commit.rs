@@ -7,6 +7,7 @@ use anyhow::Result;
 use assert_cmd::prelude::*;
 use cmd_lib::run_cmd;
 use indoc::{formatdoc, indoc};
+use predicates::prelude::*;
 use pretty_assertions::assert_eq;
 use sealed_test::prelude::*;
 
@@ -485,5 +486,75 @@ fn commit_in_git_worktree_should_work() -> Result<()> {
     let commit_message = git_log_head_message()?;
     assert_eq!(commit_message, "feat: worktree commit");
 
+    Ok(())
+}
+
+#[sealed_test]
+fn commit_with_wrong_description_case_is_not_committed() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_commit("chore: init")?;
+    let head_before = git_log_head_sha()?;
+    git_add("content", "test_file")?;
+    fs::write("cog.toml", r#"description_case = "lowercase""#)?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("Add login")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit description must start with a lowercase letter",
+        ));
+    assert_eq!(git_log_head_sha()?, head_before);
+    Ok(())
+}
+
+#[sealed_test]
+fn commit_with_trailing_whitespace_is_not_committed() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_commit("chore: init")?;
+    let head_before = git_log_head_sha()?;
+    git_add("content", "test_file")?;
+    fs::write("cog.toml", "disallow_trailing_whitespace = true")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("add login ")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Commit summary ends with trailing whitespace",
+        ));
+    assert_eq!(git_log_head_sha()?, head_before);
+    Ok(())
+}
+
+#[sealed_test]
+fn commit_with_malformed_scope_explains_expected_format() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("add ability to parse arrays")
+        .arg("sco(pe")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicates::str::contains(
+            "Expected format: <type>[(<scope>)][!]: <description>",
+        ))
+        .stderr(predicates::str::contains("Caused by").not());
     Ok(())
 }

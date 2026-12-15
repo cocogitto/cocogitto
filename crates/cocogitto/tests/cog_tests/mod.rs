@@ -2,6 +2,7 @@ mod bump;
 mod changelog;
 mod check;
 mod commit;
+mod config;
 mod get_version;
 mod init;
 mod resolver_integration_test;

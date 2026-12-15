@@ -21,6 +21,7 @@ pub struct Commit {
 /// Configurations to create new conventional commit types or override behaviors of the existing ones.
 #[cfg_attr(feature = "docgen", derive(cog_schemars::JsonSchema))]
 #[derive(Debug, Deserialize, Serialize, Clone, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct CommitConfig {
     /// Define the title used in generated changelog for this commit type.
     pub changelog_title: Option<String>,
@@ -138,7 +139,15 @@ impl Commit {
                 }
 
                 match &COMMITS_METADATA.get(&commit.conventional.commit_type) {
-                    Some(_) => Ok(commit),
+                    Some(_) => {
+                        check_summary_rules(
+                            summary_line(&git2_message),
+                            &commit.conventional,
+                            &commit.oid,
+                            &commit.author,
+                        )?;
+                        Ok(commit)
+                    }
                     None => Err(Box::new(ConventionalCommitError::CommitTypeNotAllowed {
                         oid: commit.oid.to_string(),
                         summary: format_summary(&commit.conventional),
@@ -307,6 +316,7 @@ pub fn verify(
         .collect::<Vec<&str>>()
         .join("\n");
 
+    let first_line = summary_line(&msg);
     let msg = msg.trim();
 
     if (msg.starts_with("Merge ") || msg.starts_with("Pull request")) && ignore_merge_commit {
@@ -338,7 +348,7 @@ pub fn verify(
             if let (Some(scopes), Some(scope)) = (&SETTINGS.commit_scopes(), &commit.scope) {
                 if !scopes.contains(scope) {
                     return Err(Box::new(ConventionalCommitError::CommitScopeNotDefined {
-                        oid: "not committed".to_string(),
+                        oid: NOT_COMMITTED.to_string(),
                         summary: format_summary(&commit),
                         scope: commit.scope.unwrap_or_else(|| "Unknown".to_string()),
                         author: author.unwrap_or_else(|| "Unknown".to_string()),
@@ -347,19 +357,21 @@ pub fn verify(
             }
             match &COMMITS_METADATA.get(&commit.commit_type) {
                 Some(_) => {
+                    let author = author.unwrap_or_else(|| "Unknown".to_string());
+                    check_summary_rules(first_line, &commit, NOT_COMMITTED, &author)?;
                     info!(
                         "{}",
                         Commit {
-                            oid: "not committed".to_string(),
+                            oid: NOT_COMMITTED.to_string(),
                             conventional: commit,
                             date: Utc::now().naive_utc(),
-                            author: author.unwrap_or_else(|| "Unknown".to_string()),
+                            author,
                         }
                     );
                     Ok(())
                 }
                 None => Err(Box::new(ConventionalCommitError::CommitTypeNotAllowed {
-                    oid: "not committed".to_string(),
+                    oid: NOT_COMMITTED.to_string(),
                     summary: format_summary(&commit),
                     commit_type: commit.commit_type.to_string(),
                     author: author.unwrap_or_else(|| "Unknown".to_string()),
@@ -368,6 +380,48 @@ pub fn verify(
         }
         Err(err) => Err(Box::new(ConventionalCommitError::ParseError(err))),
     }
+}
+
+pub(crate) const NOT_COMMITTED: &str = "not committed";
+
+/// The first line of a commit message, leading blank lines excluded.
+pub(crate) fn summary_line(message: &str) -> &str {
+    message.trim_start().lines().next().unwrap_or_default()
+}
+
+/// Check the summary rules enabled in the settings: no trailing whitespace on the summary line
+/// and the case of the description's first letter.
+pub(crate) fn check_summary_rules(
+    summary_line: &str,
+    commit: &ConventionalCommit,
+    oid: &str,
+    author: &str,
+) -> Result<(), Box<ConventionalCommitError>> {
+    if SETTINGS.disallow_trailing_whitespace && summary_line.ends_with(char::is_whitespace) {
+        return Err(Box::new(ConventionalCommitError::TrailingWhitespace {
+            oid: oid.to_string(),
+            summary: summary_line.to_string(),
+            author: author.to_string(),
+        }));
+    }
+
+    if let Some(case) = SETTINGS.description_case {
+        if !case.matches(&commit.summary) {
+            let suggestion = ConventionalCommit {
+                summary: case.apply(&commit.summary),
+                ..commit.clone()
+            };
+            return Err(Box::new(ConventionalCommitError::DescriptionCase {
+                oid: oid.to_string(),
+                summary: format_summary(commit),
+                author: author.to_string(),
+                case,
+                suggestion: format_summary(&suggestion),
+            }));
+        }
+    }
+
+    Ok(())
 }
 
 pub(crate) fn format_summary(commit: &ConventionalCommit) -> String {
@@ -381,7 +435,9 @@ pub(crate) fn format_summary(commit: &ConventionalCommit) -> String {
 
 #[cfg(test)]
 mod test {
-    use crate::conventional::commit::{format_summary, verify, Commit, CommitConfig};
+    use crate::conventional::commit::{
+        check_summary_rules, format_summary, summary_line, verify, Commit, CommitConfig,
+    };
 
     use crate::test_helpers::{commit, git_init_no_gpg};
     use crate::Repository;
@@ -653,5 +709,41 @@ mod test {
         // Assert
         assert_that!(commit).is_err();
         Ok(())
+    }
+
+    #[test]
+    fn summary_line_skips_leading_blank_lines_and_keeps_trailing_whitespace() {
+        // Arrange
+        let message = "\n\nfeat: add login \n\nbody";
+
+        // Act
+        let line = summary_line(message);
+
+        // Assert
+        assert_that!(line).is_equal_to("feat: add login ");
+    }
+
+    #[test]
+    fn summary_line_ignores_crlf_line_ending() {
+        // Arrange
+        let message = "feat: add login\r\n\r\nbody";
+
+        // Act
+        let line = summary_line(message);
+
+        // Assert
+        assert_that!(line).is_equal_to("feat: add login");
+    }
+
+    #[test]
+    fn summary_rules_pass_with_default_settings() {
+        // Arrange
+        let commit = conventional_commit_parser::parse("feat: Add login ").expect("valid commit");
+
+        // Act
+        let result = check_summary_rules("feat: Add login ", &commit, "not committed", "");
+
+        // Assert
+        assert_that!(result).is_ok();
     }
 }

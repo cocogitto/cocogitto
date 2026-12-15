@@ -13,7 +13,7 @@ use cocogitto::conventional::version::{IncrementCommand, PreCommand};
 
 use cocogitto::log::filter::{CommitFilter, CommitFilters};
 use cocogitto::log::output::Output;
-use cocogitto::{set_config_path, CocoGitto, CommitHook, DEFAULT_CONFIG_PATH, SETTINGS};
+use cocogitto::{check_settings, set_config_path, CocoGitto, CommitHook, SETTINGS};
 
 use crate::commit::prepare_edit_message;
 use anyhow::{bail, Context, Result};
@@ -138,8 +138,9 @@ struct Cli {
     quiet: bool,
 
     // NOTE: just here to show up in help, not used directly
-    /// Path to config file
-    #[arg(long = "config", default_value = DEFAULT_CONFIG_PATH)]
+    /// Path to config file, relative to the repository root
+    /// [default: cog.toml, or .config/cog.toml if only that one exists]
+    #[arg(long = "config")]
     config: Option<String>,
 
     #[command(subcommand)]
@@ -422,8 +423,9 @@ struct CommitArgs {
 }
 
 /// Loads "--config" argument before loading the full CLI as other CLI commands
-/// require the config file (to load possible values)
-fn load_config_path() -> String {
+/// require the config file (to load possible values).
+/// Also returns the subcommand name, so commands that do not need a valid config can be told apart.
+fn load_config_path() -> (Option<String>, Option<String>) {
     let config_parser = clap::Command::new("bootstrap")
         .disable_help_flag(true)
         .ignore_errors(true)
@@ -431,17 +433,22 @@ fn load_config_path() -> String {
         .arg(clap::Arg::new("config").long("config").required(false));
     let matches = config_parser.get_matches();
 
-    let config_path = matches
-        .get_one::<String>("config")
-        .map(|s| s.to_owned())
-        .unwrap_or_else(|| DEFAULT_CONFIG_PATH.to_owned());
-
-    config_path
+    let config_path = matches.get_one::<String>("config").map(|s| s.to_owned());
+    let subcommand = matches.subcommand_name().map(|s| s.to_owned());
+    (config_path, subcommand)
 }
 
 fn main() -> Result<()> {
-    let config_path = load_config_path();
-    set_config_path(config_path);
+    let (config_path, subcommand) = load_config_path();
+    if let Some(config_path) = config_path {
+        set_config_path(config_path);
+    }
+
+    // Fail early rather than silently falling back to the default settings.
+    // `cog init` creates the config, so it must not be blocked by a broken one.
+    if subcommand.as_deref() != Some("init") {
+        check_settings()?;
+    }
 
     let cli = Cli::parse();
 
