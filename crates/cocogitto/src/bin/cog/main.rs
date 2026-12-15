@@ -422,24 +422,30 @@ struct CommitArgs {
     update_files: bool,
 }
 
-/// Loads "--config" argument before loading the full CLI as other CLI commands
-/// require the config file (to load possible values).
-/// Also returns the subcommand name, so commands that do not need a valid config can be told apart.
-fn load_config_path() -> (Option<String>, Option<String>) {
-    let config_parser = clap::Command::new("bootstrap")
-        .disable_help_flag(true)
-        .ignore_errors(true)
-        .allow_external_subcommands(true)
-        .arg(clap::Arg::new("config").long("config").required(false));
-    let matches = config_parser.get_matches();
-
-    let config_path = matches.get_one::<String>("config").map(|s| s.to_owned());
-    let subcommand = matches.subcommand_name().map(|s| s.to_owned());
-    (config_path, subcommand)
+/// Reads the `--config` value and the subcommand name from the raw arguments, before the full CLI
+/// is built: the full CLI needs the config to list the possible commit types.
+/// `--config` is the only global option taking a value, so the other arguments starting with `-`
+/// are flags, in any order, and the first remaining argument is the subcommand.
+fn bootstrap_args(args: impl IntoIterator<Item = String>) -> (Option<String>, Option<String>) {
+    let mut config_path = None;
+    let mut args = args.into_iter().skip(1);
+    while let Some(arg) = args.next() {
+        if arg == "--" {
+            break;
+        } else if arg == "--config" {
+            config_path = args.next();
+        } else if let Some(value) = arg.strip_prefix("--config=") {
+            config_path = Some(value.to_string());
+        } else if !arg.starts_with('-') {
+            return (config_path, Some(arg));
+        }
+    }
+    (config_path, None)
 }
 
 fn main() -> Result<()> {
-    let (config_path, subcommand) = load_config_path();
+    let args = std::env::args_os().map(|arg| arg.to_string_lossy().into_owned());
+    let (config_path, subcommand) = bootstrap_args(args);
     if let Some(config_path) = config_path {
         set_config_path(config_path);
     }
@@ -833,4 +839,65 @@ fn init_logs(verbose: u8, quiet: bool) {
         .show_module_names(false)
         .init()
         .unwrap();
+}
+
+#[cfg(test)]
+mod test {
+    use super::bootstrap_args;
+    use speculoos::prelude::*;
+
+    fn bootstrap(args: &[&str]) -> (Option<String>, Option<String>) {
+        bootstrap_args(
+            std::iter::once("cog")
+                .chain(args.iter().copied())
+                .map(str::to_string),
+        )
+    }
+
+    #[test]
+    fn bootstrap_reads_config_after_flags() {
+        // Act
+        let parsed = bootstrap(&["-q", "-vv", "--config", "custom.toml", "verify", "msg"]);
+
+        // Assert
+        assert_that!(parsed)
+            .is_equal_to((Some("custom.toml".to_string()), Some("verify".to_string())));
+    }
+
+    #[test]
+    fn bootstrap_reads_config_with_equals_sign() {
+        // Act
+        let parsed = bootstrap(&["--config=custom.toml", "-q", "check"]);
+
+        // Assert
+        assert_that!(parsed)
+            .is_equal_to((Some("custom.toml".to_string()), Some("check".to_string())));
+    }
+
+    #[test]
+    fn bootstrap_ignores_config_after_subcommand() {
+        // Act
+        let parsed = bootstrap(&["verify", "--config", "custom.toml"]);
+
+        // Assert
+        assert_that!(parsed).is_equal_to((None, Some("verify".to_string())));
+    }
+
+    #[test]
+    fn bootstrap_without_subcommand() {
+        // Act
+        let parsed = bootstrap(&["--version"]);
+
+        // Assert
+        assert_that!(parsed).is_equal_to((None, None));
+    }
+
+    #[test]
+    fn bootstrap_stops_at_double_dash() {
+        // Act
+        let parsed = bootstrap(&["-v", "--", "--config", "custom.toml"]);
+
+        // Assert
+        assert_that!(parsed).is_equal_to((None, None));
+    }
 }

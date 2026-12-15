@@ -224,3 +224,62 @@ fn empty_commit_type_config_still_disables_type() -> Result<()> {
         .stderr(predicate::str::contains("Commit type `docs` not allowed"));
     Ok(())
 }
+
+#[sealed_test]
+fn explicit_config_path_is_used_after_leading_flags() -> Result<()> {
+    // Arrange
+    git_init()?;
+    fs::write("custom.toml", r#"scopes = ["custom"]"#)?;
+
+    for leading_flags in [vec!["-q"], vec!["-v"], vec!["-vv", "--quiet"]] {
+        // Act
+        Command::new(assert_cmd::cargo_bin!("cog"))
+            .args(&leading_flags)
+            .arg("--config")
+            .arg("custom.toml")
+            .arg("verify")
+            .arg("feat(other): add login")
+            // Assert
+            .assert()
+            .failure()
+            .stderr(predicate::str::contains("Allowed scopes: custom"));
+    }
+    Ok(())
+}
+
+#[sealed_test]
+fn explicit_config_path_with_equals_sign_is_used() -> Result<()> {
+    // Arrange
+    git_init()?;
+    fs::write("custom.toml", r#"scopes = ["custom"]"#)?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("-q")
+        .arg("--config=custom.toml")
+        .arg("verify")
+        .arg("feat(other): add login")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Allowed scopes: custom"));
+    Ok(())
+}
+
+#[sealed_test]
+fn init_is_not_blocked_by_invalid_config_after_leading_flags() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_commit("chore: init")?;
+    fs::write("cog.toml", "unknown_setting = 1")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("-v")
+        .arg("init")
+        // Assert
+        .assert()
+        .stderr(predicate::str::contains("Nothing to do"))
+        .stderr(predicate::str::contains("Invalid config file").not());
+    Ok(())
+}
