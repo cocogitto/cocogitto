@@ -149,12 +149,24 @@ v0.1.0
 
 ## Change path to config file
 
-By default, cocogitto uses the `cog.toml` file in a repo. Alternatively you can use `--config` to specify a path to the
-config file it should use.
+By default, cocogitto uses the `cog.toml` file at the root of a repo, or `.config/cog.toml` if there is no `cog.toml`.
+Alternatively you can use `--config` to specify a path to the config file it should use, relative to the repository root.
 This allows you to move your config file wherever you want and specify an absolute path to it.
 
 For example to create a wrapper using Nix:
 
 ```sh
 cocogitto --config /nix/store/...-cocogitto.toml $@
+```
+
+## Invalid config file
+
+If the config file cannot be read, for instance because of a typo in a setting name or an invalid value,
+every command except `cog init` stops with an error instead of ignoring your configuration:
+
+```bash
+❯ cog check
+Error: Invalid config file `cog.toml`
+	unknown field `descripton_case`
+	Did you mean `description_case`?
 ```

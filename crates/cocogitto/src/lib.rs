@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
 use std::io::{self, BufRead};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
@@ -34,14 +34,36 @@ pub mod log;
 pub mod settings;
 
 pub const DEFAULT_CONFIG_PATH: &str = "cog.toml";
+/// Config file location used when there is no `cog.toml` at the repository root.
+pub const DOT_CONFIG_PATH: &str = ".config/cog.toml";
 static CONFIG_PATH: OnceLock<String> = OnceLock::new();
+static DEFAULT_CONFIG_PATH_STRING: Lazy<String> = Lazy::new(|| DEFAULT_CONFIG_PATH.to_owned());
 
+/// The config path given with `--config`, or `cog.toml` when none was given.
 pub fn get_config_path() -> &'static String {
-    if cfg!(test) || std::env::var("RUSTY_FORK_OCCURS").is_ok() {
-        CONFIG_PATH.get_or_init(|| DEFAULT_CONFIG_PATH.to_owned())
-    } else {
-        CONFIG_PATH.get().expect("config path to be set")
+    CONFIG_PATH.get().unwrap_or(&DEFAULT_CONFIG_PATH_STRING)
+}
+
+/// The config file to use for the repository in `repo_dir`, relative to it: the path given with
+/// `--config` if any, otherwise `cog.toml`, or `.config/cog.toml` when only that one exists.
+pub fn resolve_config_path(repo_dir: &Path) -> PathBuf {
+    if let Some(path) = CONFIG_PATH.get() {
+        return PathBuf::from(path);
     }
+
+    if !repo_dir.join(DEFAULT_CONFIG_PATH).exists() && repo_dir.join(DOT_CONFIG_PATH).exists() {
+        return PathBuf::from(DOT_CONFIG_PATH);
+    }
+
+    PathBuf::from(DEFAULT_CONFIG_PATH)
+}
+
+/// Check that the config file of the repository in the current directory, if any, is valid.
+pub fn check_settings() -> Result<()> {
+    if let Ok(repo) = Repository::open(".") {
+        Settings::get(&repo)?;
+    }
+    Ok(())
 }
 
 pub fn set_config_path(path: String) {
@@ -228,6 +250,55 @@ pub mod test_helpers {
         for dir in dirs {
             std::fs::create_dir_all(dir)?;
         }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod config_path_test {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+
+    use sealed_test::prelude::*;
+    use speculoos::prelude::*;
+
+    use crate::{resolve_config_path, DEFAULT_CONFIG_PATH, DOT_CONFIG_PATH};
+
+    #[sealed_test]
+    fn resolve_config_path_defaults_to_root_config() {
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(PathBuf::from(DEFAULT_CONFIG_PATH));
+    }
+
+    #[sealed_test]
+    fn resolve_config_path_uses_dot_config_when_only_one() -> anyhow::Result<()> {
+        // Arrange
+        fs::create_dir(".config")?;
+        fs::write(DOT_CONFIG_PATH, "")?;
+
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(PathBuf::from(DOT_CONFIG_PATH));
+        Ok(())
+    }
+
+    #[sealed_test]
+    fn resolve_config_path_prefers_root_config() -> anyhow::Result<()> {
+        // Arrange
+        fs::write(DEFAULT_CONFIG_PATH, "")?;
+        fs::create_dir(".config")?;
+        fs::write(DOT_CONFIG_PATH, "")?;
+
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(PathBuf::from(DEFAULT_CONFIG_PATH));
         Ok(())
     }
 }

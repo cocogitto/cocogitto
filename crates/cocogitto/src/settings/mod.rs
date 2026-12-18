@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use crate::conventional::changelog::context::RemoteContext;
 use crate::conventional::commit::CommitConfig;
 use crate::git::repository::Repository;
-use crate::{get_config_path, SETTINGS};
+use crate::{resolve_config_path, SETTINGS};
 
 use crate::conventional::changelog::error::ChangelogError;
 use crate::conventional::changelog::template::Template;
@@ -166,6 +166,70 @@ pub struct Settings {
     pub monorepo: Option<MonorepoConfig>,
     /// List of valid commit scopes.
     pub scopes: Option<Vec<String>>,
+    /// Reject commits whose summary line (the first line) ends with whitespace.
+    pub disallow_trailing_whitespace: bool,
+    /// Require the commit description to start with a `lowercase` or an `uppercase` letter.
+    /// Descriptions starting with a non-letter character are always accepted.
+    /// When unset, any case is accepted.
+    pub description_case: Option<DescriptionCase>,
+}
+
+/// # DescriptionCase
+/// The case the first letter of a commit description must have.
+///
+///  **Example :**
+/// ```toml
+/// description_case = "lowercase"
+/// ```
+#[cfg_attr(feature = "docgen", derive(cog_schemars::JsonSchema))]
+#[derive(Debug, Serialize, Eq, PartialEq, Copy, Clone)]
+#[serde(rename_all = "lowercase")]
+pub enum DescriptionCase {
+    /// The description must start with a lowercase letter, e.g. `feat: add login`.
+    Lowercase,
+    /// The description must start with an uppercase letter, e.g. `feat: Add login`.
+    Uppercase,
+}
+
+impl<'de> Deserialize<'de> for DescriptionCase {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        match value.to_lowercase().as_str() {
+            "lowercase" => Ok(DescriptionCase::Lowercase),
+            "uppercase" => Ok(DescriptionCase::Uppercase),
+            _ => Err(serde::de::Error::custom(format!(
+                "invalid `description_case` value `{value}`, expected `lowercase` or `uppercase`"
+            ))),
+        }
+    }
+}
+
+impl DescriptionCase {
+    /// Whether `description` starts with a letter of this case, or with a non-letter character.
+    pub fn matches(self, description: &str) -> bool {
+        match description.chars().next() {
+            Some(first) => match self {
+                DescriptionCase::Lowercase => !first.is_uppercase(),
+                DescriptionCase::Uppercase => !first.is_lowercase(),
+            },
+            None => true,
+        }
+    }
+
+    /// Change the case of the first letter of `description` to this case.
+    pub fn apply(self, description: &str) -> String {
+        let mut chars = description.chars();
+        match chars.next() {
+            Some(first) => {
+                let first: String = match self {
+                    DescriptionCase::Lowercase => first.to_lowercase().collect(),
+                    DescriptionCase::Uppercase => first.to_uppercase().collect(),
+                };
+                first + chars.as_str()
+            }
+            None => String::new(),
+        }
+    }
 }
 
 impl Default for Settings {
@@ -194,6 +258,8 @@ impl Default for Settings {
             bump_profiles: Default::default(),
             monorepo: Default::default(),
             scopes: Default::default(),
+            disallow_trailing_whitespace: false,
+            description_case: None,
         }
     }
 }
@@ -787,14 +853,14 @@ impl TryFrom<&Repository> for Settings {
     fn try_from(repo: &Repository) -> Result<Self, Self::Error> {
         match repo.get_repo_dir() {
             Some(repo_path) => {
-                let settings_path = repo_path.join(get_config_path());
+                let config_path = resolve_config_path(repo_path);
+                let settings_path = repo_path.join(&config_path);
                 if settings_path.exists() {
                     Config::builder()
                         .add_source(File::from(settings_path))
                         .build()
-                        .map_err(SettingError::from)?
-                        .try_deserialize()
-                        .map_err(SettingError::from)
+                        .and_then(Config::try_deserialize)
+                        .map_err(|err| SettingError::in_file(&config_path, err))
                 } else {
                     Ok(Settings::default())
                 }
@@ -812,6 +878,8 @@ mod test {
     use sealed_test::prelude::*;
     use speculoos::prelude::*;
 
+    use super::{DescriptionCase, Settings};
+    use crate::git::repository::Repository;
     use crate::{test_helpers::git_init_no_gpg, COMMITS_METADATA};
 
     #[sealed_test]
@@ -826,5 +894,97 @@ feat = {}
         assert_that!(COMMITS_METADATA.keys()).does_not_contain(&CommitType::Feature);
         assert_that!(COMMITS_METADATA.keys()).contains(&CommitType::BugFix);
         Ok(())
+    }
+
+    #[test]
+    fn description_case_matches_first_letter() {
+        // Arrange
+        let cases = [
+            (DescriptionCase::Lowercase, "add login", true),
+            (DescriptionCase::Lowercase, "Add login", false),
+            (DescriptionCase::Uppercase, "Add login", true),
+            (DescriptionCase::Uppercase, "add login", false),
+            (DescriptionCase::Lowercase, "`cog` command", true),
+            (DescriptionCase::Uppercase, "42 is the answer", true),
+            (DescriptionCase::Uppercase, "", true),
+        ];
+
+        for (case, description, expected) in cases {
+            // Act
+            let matches = case.matches(description);
+
+            // Assert
+            assert_that!(matches).is_equal_to(expected);
+        }
+    }
+
+    #[test]
+    fn description_case_apply_changes_first_letter_only() {
+        // Arrange
+        let cases = [
+            (DescriptionCase::Lowercase, "Add API login", "add API login"),
+            (DescriptionCase::Uppercase, "add API login", "Add API login"),
+            (DescriptionCase::Uppercase, "élan", "Élan"),
+            (DescriptionCase::Lowercase, "", ""),
+        ];
+
+        for (case, description, expected) in cases {
+            // Act
+            let applied = case.apply(description);
+
+            // Assert
+            assert_that!(applied.as_str()).is_equal_to(expected);
+        }
+    }
+
+    #[sealed_test]
+    fn should_load_summary_rules_settings() -> anyhow::Result<()> {
+        // Arrange
+        git_init_no_gpg()?;
+        let settings = r#"
+disallow_trailing_whitespace = true
+description_case = "uppercase"
+"#;
+        fs::write("cog.toml", settings)?;
+
+        // Act
+        let repo = Repository::open(".")?;
+        let settings = Settings::get(&repo)?;
+
+        // Assert
+        assert_that!(settings.disallow_trailing_whitespace).is_true();
+        assert_that!(settings.description_case).is_equal_to(Some(DescriptionCase::Uppercase));
+        Ok(())
+    }
+
+    #[test]
+    fn summary_rules_are_disabled_by_default() {
+        // Act
+        let settings = Settings::default();
+
+        // Assert
+        assert_that!(settings.disallow_trailing_whitespace).is_false();
+        assert_that!(settings.description_case).is_none();
+    }
+
+    #[test]
+    fn description_case_is_parsed_case_insensitively() -> anyhow::Result<()> {
+        // Act
+        let settings = Settings::try_from(r#"description_case = "Uppercase""#.to_string())?;
+
+        // Assert
+        assert_that!(settings.description_case).is_equal_to(Some(DescriptionCase::Uppercase));
+        Ok(())
+    }
+
+    #[test]
+    fn invalid_description_case_names_setting_and_values() {
+        // Act
+        let result = Settings::try_from(r#"description_case = "lowercse""#.to_string());
+
+        // Assert
+        let message = result.expect_err("invalid value").to_string();
+        assert_that!(message).contains("invalid `description_case` value `lowercse`");
+        assert_that!(message).contains("expected `lowercase` or `uppercase`");
     }
 }

@@ -7,6 +7,9 @@ editLink: true
 To get the most out of cocogitto you need to have a `cog.toml` config at the root of your repository.
 You can create this file manually or generate the default one with `cog init`.
 
+If you prefer to keep your repository root tidy, you can put the config in `.config/cog.toml` instead.
+It is used when there is no `cog.toml` at the root of the repository.
+
 ## Create a new repository
 
 ```bash
