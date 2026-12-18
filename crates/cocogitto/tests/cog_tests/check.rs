@@ -2,6 +2,7 @@ use crate::helpers::*;
 
 use anyhow::Result;
 use assert_cmd::Command;
+use cmd_lib::run_cmd;
 use predicates::prelude::predicate;
 use sealed_test::prelude::*;
 
@@ -194,5 +195,47 @@ fn cog_invalid_commit_scopes() -> Result<()> {
         // Assert
         .assert()
         .failure();
+    Ok(())
+}
+
+#[sealed_test]
+fn cog_check_fails_on_description_case() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", r#"description_case = "lowercase""#)?;
+    git_commit("chore: init")?;
+    git_commit("feat: Add login")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("check")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Found 1 non compliant commits"))
+        .stderr(predicate::str::contains(
+            "Commit description must start with a lowercase letter",
+        ));
+    Ok(())
+}
+
+#[sealed_test]
+fn cog_check_fails_on_trailing_whitespace_in_summary() -> Result<()> {
+    // Arrange
+    git_init()?;
+    std::fs::write("cog.toml", "disallow_trailing_whitespace = true")?;
+    git_commit("chore: init")?;
+    run_cmd!(git commit --allow-empty -q --cleanup=verbatim -m "feat: add login ")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("check")
+        // Assert
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("Found 1 non compliant commits"))
+        .stderr(predicate::str::contains(
+            "Commit summary ends with trailing whitespace",
+        ));
     Ok(())
 }

@@ -30,13 +30,11 @@ Errored commit: db5151486a41f1b694fd8f90144dd02c87268988 <Paul Delafosse>
 	Commit message: 'Your Mother Was A Hamster, And Your Father Smelt Of Elderberries'
 	Error: Missing commit type separator `:`
 
-	Caused by:
-	     --> 1:5
-	      |
-	    1 | Your Mother Was A Hamster, And Your Father Smelt Of Elderberries
-	      |     ^---
-	      |
-	      = expected scope or type_separator
+	1 | Your Mother Was A Hamster, And Your Father Smelt Of Elderberries
+	  |     ^
+
+	Expected format: <type>[(<scope>)][!]: <description>
+	Allowed types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test
 ```
 
 ::: tip

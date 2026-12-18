@@ -1,4 +1,6 @@
-use crate::conventional::commit::Commit;
+use crate::conventional::commit::{
+    check_summary_rules, summary_line, Commit, ConventionalCommitError, NOT_COMMITTED,
+};
 use crate::CocoGitto;
 use crate::CommitHook::CommitMessage;
 use anyhow::Result;
@@ -42,7 +44,14 @@ impl CocoGitto {
         .to_string();
 
         // Validate the message
-        conventional_commit_parser::parse(&conventional_message)?;
+        let parsed = conventional_commit_parser::parse(&conventional_message)
+            .map_err(|err| Box::new(ConventionalCommitError::ParseError(err)))?;
+        check_summary_rules(
+            summary_line(&conventional_message),
+            &parsed,
+            NOT_COMMITTED,
+            "",
+        )?;
 
         if opts.add_files {
             self.repository.add_all()?;
