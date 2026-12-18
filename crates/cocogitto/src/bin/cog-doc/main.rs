@@ -12,7 +12,8 @@ mod schema;
 
 const CONFIG_REFERENCE_HEADING: &str = r#"# Configuration reference
 
-The config reference list all value that can be set in the `cog.toml` file at the root of a repository.
+The config reference list all value that can be set in the `cog.toml` file at the root of a repository,
+or in `.config/cog.toml` when there is no `cog.toml` at the root.
 
 "#;
 

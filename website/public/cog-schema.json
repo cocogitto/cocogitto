@@ -41,6 +41,18 @@
       },
       "default": {}
     },
+    "description_case": {
+      "description": "Require the commit description to start with a `lowercase` or an `uppercase` letter.\n Descriptions starting with a non-letter character are always accepted.\n When unset, any case is accepted.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DescriptionCase"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
     "disable_bump_commit": {
       "description": "Whether to create a bump commit or not.",
       "type": "boolean",
@@ -48,6 +60,11 @@
     },
     "disable_changelog": {
       "description": "Whether to generate a changelog or not during bump.",
+      "type": "boolean",
+      "default": false
+    },
+    "disallow_trailing_whitespace": {
+      "description": "Reject commits whose summary line (the first line) ends with whitespace.",
       "type": "boolean",
       "default": false
     },
@@ -327,7 +344,24 @@
           "default": null,
           "minimum": 0
         }
-      }
+      },
+      "additionalProperties": false
+    },
+    "DescriptionCase": {
+      "title": "DescriptionCase",
+      "description": "The case the first letter of a commit description must have.\n\n  **Example :**\n ```toml\n description_case = \"lowercase\"\n ```",
+      "oneOf": [
+        {
+          "description": "The description must start with a lowercase letter, e.g. `feat: add login`.",
+          "type": "string",
+          "const": "lowercase"
+        },
+        {
+          "description": "The description must start with an uppercase letter, e.g. `feat: Add login`.",
+          "type": "string",
+          "const": "uppercase"
+        }
+      ]
     },
     "GitHook": {
       "title": "GitHook",

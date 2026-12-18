@@ -1,21 +1,139 @@
+use crate::conventional::error::closest_match;
 use config::ConfigError;
 use serde::de::StdError;
 use std::fmt::{Debug, Display, Formatter};
+use std::path::{Path, PathBuf};
 
 #[derive(Debug)]
-pub struct SettingError(config::ConfigError);
+pub struct SettingError {
+    path: Option<PathBuf>,
+    cause: Box<ConfigError>,
+}
 
-impl Display for SettingError {
-    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "failed to parse config\n")?;
-        writeln!(f, "\tcause {}", self.0)
+impl SettingError {
+    pub(crate) fn in_file(path: &Path, cause: ConfigError) -> Self {
+        SettingError {
+            path: Some(path.to_path_buf()),
+            cause: Box::new(cause),
+        }
     }
 }
 
+impl Display for SettingError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match &self.path {
+            Some(path) => writeln!(f, "Invalid config file `{}`", path.display())?,
+            None => writeln!(f, "Invalid config")?,
+        }
+
+        let cause = self.cause.to_string();
+        match unknown_field_suggestion(&cause) {
+            Some((field, suggestion)) => {
+                writeln!(f, "\tunknown field `{field}`")?;
+                writeln!(f, "\tDid you mean `{suggestion}`?")
+            }
+            None => {
+                for line in cause.lines() {
+                    writeln!(f, "\t{line}")?;
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
+/// Parse a serde "unknown field `x`, expected one of `a`, `b`" message and find the closest
+/// expected field.
+fn unknown_field_suggestion(cause: &str) -> Option<(String, String)> {
+    let rest = cause.strip_prefix("unknown field `")?;
+    let (field, expected) = rest.split_once('`')?;
+    let candidates: Vec<String> = expected
+        .split('`')
+        .skip(1)
+        .step_by(2)
+        .map(str::to_string)
+        .collect();
+    let suggestion = closest_match(field, &candidates)?;
+    Some((field.to_string(), suggestion.to_string()))
+}
+
 impl From<ConfigError> for SettingError {
-    fn from(err: ConfigError) -> Self {
-        SettingError(err)
+    fn from(cause: ConfigError) -> Self {
+        SettingError {
+            path: None,
+            cause: Box::new(cause),
+        }
     }
 }
 
 impl StdError for SettingError {}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+    use speculoos::prelude::*;
+
+    #[test]
+    fn unknown_field_suggestion_finds_closest_field() {
+        // Arrange
+        let cause = "unknown field `descripton_case`, expected one of `scopes`, `description_case`";
+
+        // Act
+        let suggestion = unknown_field_suggestion(cause);
+
+        // Assert
+        assert_that!(suggestion).is_equal_to(Some((
+            "descripton_case".to_string(),
+            "description_case".to_string(),
+        )));
+    }
+
+    #[test]
+    fn unknown_field_suggestion_ignores_unrelated_field() {
+        // Arrange
+        let cause = "unknown field `zzz`, expected one of `scopes`, `description_case`";
+
+        // Act
+        let suggestion = unknown_field_suggestion(cause);
+
+        // Assert
+        assert_that!(suggestion).is_none();
+    }
+
+    #[test]
+    fn unknown_field_suggestion_ignores_other_errors() {
+        // Act
+        let suggestion =
+            unknown_field_suggestion("invalid type: string \"api\", expected a sequence");
+
+        // Assert
+        assert_that!(suggestion).is_none();
+    }
+
+    #[test]
+    fn setting_error_without_path_says_invalid_config() {
+        // Arrange
+        let error = SettingError::from(ConfigError::Message("boom\nsecond line".to_string()));
+
+        // Act
+        let message = error.to_string();
+
+        // Assert
+        assert_that!(message).is_equal_to("Invalid config\n\tboom\n\tsecond line\n".to_string());
+    }
+
+    #[test]
+    fn setting_error_in_file_names_the_file() {
+        // Arrange
+        let error = SettingError::in_file(
+            Path::new(".config/cog.toml"),
+            ConfigError::Message("boom".to_string()),
+        );
+
+        // Act
+        let message = error.to_string();
+
+        // Assert
+        assert_that!(message).starts_with("Invalid config file `.config/cog.toml`");
+    }
+}
