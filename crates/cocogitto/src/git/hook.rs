@@ -10,7 +10,8 @@ pub fn install_git_hook(
     hook_type: &GitHookType,
     hook: &GitHook,
 ) -> Result<()> {
-    let hook_path = repodir.join(".git/hooks");
+    let repository = git2::Repository::discover(repodir)?;
+    let hook_path = repository.commondir().join("hooks");
     let hook_path = hook_path.join::<&str>((*hook_type).into());
 
     if !overwrite_existing_hooks && hook_path.exists() {

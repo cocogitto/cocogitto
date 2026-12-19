@@ -19,17 +19,17 @@ pub fn init<S: AsRef<Path> + ?Sized>(path: &S) -> anyhow::Result<()> {
         Ok(repo) => {
             info!(
                 "Found git repository in {:?}, skipping initialisation",
-                &path
+                path
             );
             repo
         }
         Err(_) => match Repository::init(&path) {
             Ok(repo) => {
-                info!("Empty git repository initialized in {:?}", &path);
+                info!("Empty git repository initialized in {:?}", path);
                 is_init_commit = true;
                 repo
             }
-            Err(err) => panic!("Unable to init repository on {:?}: {}", &path, err),
+            Err(err) => panic!("Unable to init repository on {:?}: {}", path, err),
         },
     };
 
