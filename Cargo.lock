@@ -337,7 +337,6 @@ dependencies = [
  "edit",
  "git2",
  "globset",
- "indexmap",
  "indoc",
  "itertools",
  "log",

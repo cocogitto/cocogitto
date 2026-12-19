@@ -46,7 +46,6 @@ stderrlog = "0.6.0"
 cog_schemars = { version = "0.1.0" }
 serde_json = { version = "1.0.132" }
 maplit = "1.0.2"
-indexmap = { version = "2.11.4", features = ["serde"] }
 assert_cmd = "2.1.1"
 predicates = "3.1.0"
 indoc = "2.0.4"
