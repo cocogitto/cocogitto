@@ -8,13 +8,13 @@ use cmd_lib::run_fun;
 use sealed_test::prelude::*;
 use speculoos::prelude::*;
 
-use crate::helpers::*;
 use cocogitto::command::bump::{BumpOptions, PackageBumpOptions};
 use cocogitto::settings::{MonoRepoPackage, MonorepoConfig, Settings};
 use cocogitto::{
     conventional::version::{IncrementCommand, PreCommand},
     CocoGitto,
 };
+use cocogitto_test_helpers::*;
 
 #[sealed_test]
 fn bump_ok() -> Result<()> {
@@ -66,11 +66,7 @@ fn annotated_bump_ok() -> Result<()> {
 #[sealed_test]
 fn monorepo_bump_ok() -> Result<()> {
     // Arrange
-    let mut settings = Settings {
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo("")?;
 
     let mut cocogitto = CocoGitto::get()?;
 
@@ -87,11 +83,7 @@ fn monorepo_bump_ok() -> Result<()> {
 #[sealed_test]
 fn monorepo_bump_manual_ok() -> Result<()> {
     // Arrange
-    let mut settings = Settings {
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo("")?;
     run_cmd!(
         git tag "one-0.1.0";
     )?;
@@ -113,12 +105,7 @@ fn monorepo_bump_manual_ok() -> Result<()> {
 #[sealed_test]
 fn monorepo_bump_manual_disable_changelog_ok() -> Result<()> {
     // Arrange
-    let mut settings = Settings {
-        disable_changelog: true,
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo("disable_changelog = true")?;
     run_cmd!(
         git tag "one-0.1.0";
     )?;
@@ -141,12 +128,7 @@ fn monorepo_bump_manual_disable_changelog_ok() -> Result<()> {
 #[sealed_test]
 fn monorepo_with_tag_prefix_bump_ok() -> Result<()> {
     // Arrange
-    let mut settings = Settings {
-        tag_prefix: Some("v".to_string()),
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo(r#"tag_prefix = "v""#)?;
 
     let mut cocogitto = CocoGitto::get()?;
 
@@ -163,22 +145,17 @@ fn monorepo_with_tag_prefix_bump_ok() -> Result<()> {
 #[sealed_test]
 fn package_bump_ok() -> Result<()> {
     // Arrange
-    let mut settings = Settings {
+    init_monorepo("")?;
+    let package = MonoRepoPackage {
+        path: PathBuf::from("one"),
         ..Default::default()
     };
-
-    init_monorepo(&mut settings)?;
-    let package = settings
-        .monorepo
-        .as_ref()
-        .and_then(|m| m.packages.get("one"))
-        .unwrap();
     let mut cocogitto = CocoGitto::get()?;
 
     // Act
     let result = cocogitto.create_package_version(PackageBumpOptions {
         package_name: "one",
-        package,
+        package: &package,
         increment: IncrementCommand::AutoPackage("one".to_string()),
         ..Default::default()
     });

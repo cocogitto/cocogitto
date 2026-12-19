@@ -17,6 +17,7 @@ rust-version = "1.78.0"
 
 [workspace.dependencies]
 cocogitto-dependency-resolver = { path = "crates/cocogitto-dependency-resolver", version = "0.1.0" }
+cocogitto-test-helpers = { path = "crates/cocogitto-test-helpers", version = "0.1.0" }
 git2 = { version = "0.20.0", default-features = false, features = [] }
 anyhow = "1.0.75"
 colored = "^2"
@@ -45,7 +46,6 @@ stderrlog = "0.6.0"
 cog_schemars = { version = "0.1.0" }
 serde_json = { version = "1.0.132" }
 maplit = "1.0.2"
-indexmap = { version = "2.11.4", features = ["serde"] }
 assert_cmd = "2.1.1"
 predicates = "3.1.0"
 indoc = "2.0.4"

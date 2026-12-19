@@ -11,7 +11,9 @@ use std::path::PathBuf;
 
 use cocogitto::settings::Settings;
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
+
+use super::cog_bump_auto;
 
 macro_rules! assert_doc_eq {
     ($changelog:expr, $doc:literal $($arg:tt)*) => {

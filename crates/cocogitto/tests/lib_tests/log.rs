@@ -1,7 +1,7 @@
 use cocogitto::log::filter::{CommitFilter, CommitFilters};
 use cocogitto::CocoGitto;
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use sealed_test::prelude::*;

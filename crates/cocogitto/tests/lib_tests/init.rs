@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use sealed_test::prelude::*;
