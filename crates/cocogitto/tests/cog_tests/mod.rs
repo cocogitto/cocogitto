@@ -4,6 +4,7 @@ mod check;
 mod commit;
 mod config;
 mod get_version;
+mod git_hooks;
 mod init;
 mod resolver_integration_test;
 mod verify;
