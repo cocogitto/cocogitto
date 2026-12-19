@@ -1,4 +1,4 @@
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use assert_cmd::Command;
 use cmd_lib::run_cmd;

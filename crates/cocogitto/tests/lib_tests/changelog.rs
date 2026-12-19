@@ -6,7 +6,7 @@ use speculoos::prelude::*;
 
 use cocogitto::CocoGitto;
 
-use crate::helpers::{git_commit, git_init, git_log_head_sha, git_tag};
+use cocogitto_test_helpers::{git_commit, git_init, git_log_head_sha, git_tag};
 
 #[sealed_test]
 fn getting_changelog_from_tags_should_produce_the_same_range_either_from_tags_or_from_commits(
