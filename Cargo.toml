@@ -13,7 +13,7 @@ panic = "abort"
 [workspace.package]
 authors = ["Paul Delafosse <paul.delafosse@protonmail.com>"]
 edition = "2021"
-rust-version = "1.78.0"
+rust-version = "1.88.0"
 
 [workspace.dependencies]
 cocogitto-dependency-resolver = { path = "crates/cocogitto-dependency-resolver", version = "0.1.0" }
@@ -52,7 +52,7 @@ indoc = "2.0.4"
 speculoos = "0.12.0"
 pretty_assertions = "1.4.0"
 sealed_test = "1.0.0"
-cmd_lib = "1.9.3"
+cmd_lib = "2.0.1"
 cargo_metadata = "0.19.2"
 petgraph = "0.7.1"
 serde-xml-rs = "0.6.0"
