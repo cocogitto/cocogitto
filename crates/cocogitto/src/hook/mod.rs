@@ -11,8 +11,8 @@ use crate::hook::parser::VersionAccessToken;
 use crate::{Tag, SETTINGS};
 use parser::Token;
 
-use crate::settings::{BumpProfile, HookType};
 use anyhow::{anyhow, ensure, Result};
+use cocogitto_settings::{BumpProfile, HookType, MonoRepoPackage, Settings};
 use semver::Version;
 
 pub trait Hooks {
@@ -36,6 +36,38 @@ pub trait Hooks {
             HookType::PreBump => &profile.pre_bump_hooks,
             HookType::PostBump => &profile.post_bump_hooks,
         }
+    }
+}
+
+impl Hooks for Settings {
+    fn bump_profiles(&self) -> &HashMap<String, BumpProfile> {
+        &self.bump_profiles
+    }
+
+    fn pre_bump_hooks(&self) -> &Vec<String> {
+        &self.pre_bump_hooks
+    }
+
+    fn post_bump_hooks(&self) -> &Vec<String> {
+        &self.post_bump_hooks
+    }
+}
+
+impl Hooks for MonoRepoPackage {
+    fn bump_profiles(&self) -> &HashMap<String, BumpProfile> {
+        &self.bump_profiles
+    }
+
+    fn pre_bump_hooks(&self) -> &Vec<String> {
+        self.pre_bump_hooks
+            .as_ref()
+            .unwrap_or(&SETTINGS.pre_package_bump_hooks)
+    }
+
+    fn post_bump_hooks(&self) -> &Vec<String> {
+        self.post_bump_hooks
+            .as_ref()
+            .unwrap_or(&SETTINGS.post_package_bump_hooks)
     }
 }
 
@@ -220,8 +252,8 @@ mod test {
     use crate::{Result, Tag};
 
     use crate::hook::{Hook, HookVersion};
-    use crate::settings::{MonoRepoPackage, Settings};
     use crate::test_helpers::git_init_no_gpg;
+    use cocogitto_settings::{MonoRepoPackage, Settings};
     use sealed_test::prelude::*;
     use semver::Version;
     use speculoos::prelude::*;
@@ -285,7 +317,7 @@ mod test {
         let mut packages = HashMap::new();
         packages.insert("cog".to_string(), MonoRepoPackage::default());
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -378,7 +410,7 @@ mod test {
         let mut packages = HashMap::new();
         packages.insert("cog".to_string(), MonoRepoPackage::default());
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -581,7 +613,7 @@ mod test {
         let mut packages = HashMap::new();
         packages.insert("cog".to_string(), MonoRepoPackage::default());
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -631,7 +663,7 @@ mod test {
         let mut packages = HashMap::new();
         packages.insert("cog".to_string(), MonoRepoPackage::default());
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),

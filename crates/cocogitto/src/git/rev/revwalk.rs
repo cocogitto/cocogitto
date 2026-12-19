@@ -164,8 +164,8 @@ mod test {
     use crate::git::rev::revspec::RevSpecPattern2;
     use crate::git::rev::CommitIter;
     use crate::git::tag::{Tag, TagLookUpOptions};
-    use crate::settings::{MonoRepoPackage, Settings};
     use crate::test_helpers::{commit, git_init_no_gpg, git_tag, mkdir};
+    use cocogitto_settings::{MonoRepoPackage, Settings};
 
     const COCOGITTO_REPOSITORY: &str = env!("CARGO_MANIFEST_DIR");
 
@@ -323,7 +323,7 @@ mod test {
         );
 
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -528,7 +528,7 @@ mod test {
         );
 
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),

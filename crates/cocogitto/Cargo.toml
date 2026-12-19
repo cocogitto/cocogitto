@@ -19,7 +19,6 @@ git2.workspace = true
 anyhow.workspace = true
 colored.workspace = true
 chrono.workspace = true
-config.workspace = true
 edit.workspace = true
 itertools.workspace = true
 serde.workspace = true
@@ -42,8 +41,8 @@ log.workspace = true
 stderrlog.workspace = true
 cog_schemars = { workspace =  true, optional = true }
 serde_json = { workspace =  true, optional = true }
-maplit.workspace = true
 cocogitto-dependency-resolver.workspace = true
+cocogitto-settings.workspace = true
 
 [dev-dependencies]
 cocogitto-test-helpers.workspace = true
@@ -59,7 +58,7 @@ serde_json.workspace = true
 [features]
 default = ["cli"]
 cli = ["clap", "clap_complete", "clap_mangen", "clap_complete_nushell"]
-docgen = ["clap", "cog_schemars", "serde_json"]
+docgen = ["clap", "cog_schemars", "serde_json", "cocogitto-settings/docgen"]
 
 [lib]
 name = "cocogitto"

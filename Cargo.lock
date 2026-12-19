@@ -351,10 +351,10 @@ dependencies = [
  "clap_mangen",
  "cmd_lib",
  "cocogitto-dependency-resolver",
+ "cocogitto-settings",
  "cocogitto-test-helpers",
  "cog_schemars",
  "colored",
- "config",
  "conventional_commit_parser",
  "edit",
  "git2",
@@ -362,7 +362,6 @@ dependencies = [
  "indoc",
  "itertools",
  "log",
- "maplit",
  "once_cell",
  "pest",
  "pest_derive",
@@ -391,6 +390,21 @@ dependencies = [
  "serde",
  "serde-xml-rs",
  "serde_json",
+ "speculoos",
+]
+
+[[package]]
+name = "cocogitto-settings"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cog_schemars",
+ "config",
+ "conventional_commit_parser",
+ "maplit",
+ "once_cell",
+ "sealed_test",
+ "serde",
  "speculoos",
 ]
 

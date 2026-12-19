@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 
 use anyhow::Result;
 
@@ -12,12 +11,12 @@ use conventional_commit_parser::commit::{CommitType, ConventionalCommit};
 use conventional_commit_parser::parse_footers;
 use once_cell::sync::Lazy;
 
-use conventional::commit::{Commit, CommitConfig};
+use conventional::commit::Commit;
 use conventional::version::IncrementCommand;
 use error::BumpError;
 use git::repository::Repository;
 
-use settings::Settings;
+use cocogitto_settings::{CommitConfig, Settings};
 
 use crate::git::error::{Git2Error, TagError};
 
@@ -29,34 +28,7 @@ pub mod error;
 pub mod git;
 pub mod hook;
 pub mod log;
-/// Settings module containing configuration structures and functions for Cocogitto
-pub mod settings;
 pub mod target;
-
-pub const DEFAULT_CONFIG_PATH: &str = "cog.toml";
-/// Config file location used when there is no `cog.toml` at the repository root.
-pub const DOT_CONFIG_PATH: &str = ".config/cog.toml";
-static CONFIG_PATH: OnceLock<String> = OnceLock::new();
-static DEFAULT_CONFIG_PATH_STRING: Lazy<String> = Lazy::new(|| DEFAULT_CONFIG_PATH.to_owned());
-
-/// The config path given with `--config`, or `cog.toml` when none was given.
-pub fn get_config_path() -> &'static String {
-    CONFIG_PATH.get().unwrap_or(&DEFAULT_CONFIG_PATH_STRING)
-}
-
-/// The config file to use for the repository in `repo_dir`, relative to it: the path given with
-/// `--config` if any, otherwise `cog.toml`, or `.config/cog.toml` when only that one exists.
-pub fn resolve_config_path(repo_dir: &Path) -> PathBuf {
-    if let Some(path) = CONFIG_PATH.get() {
-        return PathBuf::from(path);
-    }
-
-    if !repo_dir.join(DEFAULT_CONFIG_PATH).exists() && repo_dir.join(DOT_CONFIG_PATH).exists() {
-        return PathBuf::from(DOT_CONFIG_PATH);
-    }
-
-    PathBuf::from(DEFAULT_CONFIG_PATH)
-}
 
 /// Check that the config file of the repository in the current directory, if any, is valid.
 pub fn check_settings() -> Result<()> {
@@ -66,10 +38,15 @@ pub fn check_settings() -> Result<()> {
     Ok(())
 }
 
-pub fn set_config_path(path: String) {
-    CONFIG_PATH
-        .set(path)
-        .expect("config path should not be set");
+impl TryFrom<&Repository> for Settings {
+    type Error = cocogitto_settings::SettingError;
+
+    fn try_from(repo: &Repository) -> Result<Self, Self::Error> {
+        match repo.get_repo_dir() {
+            Some(repo_path) => Settings::try_from(repo_path),
+            None => Ok(Settings::default()),
+        }
+    }
 }
 
 pub static SETTINGS: Lazy<Settings> = Lazy::new(|| {
@@ -251,7 +228,7 @@ impl CocoGitto {
     pub fn get_at(path: PathBuf) -> Result<Self> {
         let repository = Repository::open(&path)?;
         let _settings = Settings::get(&repository)?;
-        let _changelog_path = settings::changelog_path();
+        let _changelog_path = SETTINGS.changelog_path();
 
         Ok(CocoGitto { repository })
     }
@@ -395,50 +372,51 @@ pub mod test_helpers {
 }
 
 #[cfg(test)]
-mod config_path_test {
+mod settings_test {
     use std::fs;
-    use std::path::{Path, PathBuf};
 
+    use conventional_commit_parser::commit::CommitType;
     use sealed_test::prelude::*;
     use speculoos::prelude::*;
 
-    use crate::{resolve_config_path, DEFAULT_CONFIG_PATH, DOT_CONFIG_PATH};
+    use super::{Settings, COMMITS_METADATA};
+    use crate::git::repository::Repository;
+    use crate::test_helpers::git_init_no_gpg;
 
     #[sealed_test]
-    fn resolve_config_path_defaults_to_root_config() {
-        // Act
-        let path = resolve_config_path(Path::new("."));
+    fn should_disable_default_commit_type() -> anyhow::Result<()> {
+        git_init_no_gpg()?;
+        let settings = r#"
+[commit_types]
+feat = {}
+"#;
 
-        // Assert
-        assert_that!(path).is_equal_to(PathBuf::from(DEFAULT_CONFIG_PATH));
-    }
-
-    #[sealed_test]
-    fn resolve_config_path_uses_dot_config_when_only_one() -> anyhow::Result<()> {
-        // Arrange
-        fs::create_dir(".config")?;
-        fs::write(DOT_CONFIG_PATH, "")?;
-
-        // Act
-        let path = resolve_config_path(Path::new("."));
-
-        // Assert
-        assert_that!(path).is_equal_to(PathBuf::from(DOT_CONFIG_PATH));
+        fs::write("cog.toml", settings)?;
+        let repo = Repository::open(".")?;
+        let _settings = Settings::get(&repo)?;
+        assert_that!(COMMITS_METADATA.keys()).does_not_contain(&CommitType::Feature);
+        assert_that!(COMMITS_METADATA.keys()).contains(&CommitType::BugFix);
         Ok(())
     }
 
     #[sealed_test]
-    fn resolve_config_path_prefers_root_config() -> anyhow::Result<()> {
+    fn should_load_summary_rules_settings() -> anyhow::Result<()> {
         // Arrange
-        fs::write(DEFAULT_CONFIG_PATH, "")?;
-        fs::create_dir(".config")?;
-        fs::write(DOT_CONFIG_PATH, "")?;
+        git_init_no_gpg()?;
+        let settings = r#"
+disallow_trailing_whitespace = true
+description_case = "uppercase"
+"#;
+        fs::write("cog.toml", settings)?;
 
         // Act
-        let path = resolve_config_path(Path::new("."));
+        let repo = Repository::open(".")?;
+        let settings = Settings::get(&repo)?;
 
         // Assert
-        assert_that!(path).is_equal_to(PathBuf::from(DEFAULT_CONFIG_PATH));
+        assert_that!(settings.disallow_trailing_whitespace).is_true();
+        assert_that!(settings.description_case)
+            .is_equal_to(Some(cocogitto_settings::DescriptionCase::Uppercase));
         Ok(())
     }
 }

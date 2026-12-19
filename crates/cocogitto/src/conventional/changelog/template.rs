@@ -2,11 +2,81 @@ use crate::conventional::changelog::context::{RemoteContext, ToContext};
 use crate::conventional::changelog::error::ChangelogError;
 use crate::conventional::changelog::release::Release;
 use crate::SETTINGS;
+use cocogitto_settings::Settings;
 
 use super::filters;
 use std::io;
 use std::path::PathBuf;
 use tera::{Context, Tera};
+
+/// Changelog template resolution helpers for [`Settings`].
+pub trait ChangelogSettings {
+    /// Creates a template context for remote changelog generation.
+    fn get_template_context(&self) -> Option<RemoteContext>;
+
+    /// Gets the changelog template for the main repository.
+    fn get_changelog_template(&self) -> Result<Template, ChangelogError>;
+
+    /// Gets the changelog template for package changelogs in monorepos.
+    fn get_package_changelog_template(&self) -> Result<Template, ChangelogError>;
+
+    /// Gets the changelog template for monorepo changelogs.
+    fn get_monorepo_changelog_template(&self) -> Result<Template, ChangelogError>;
+}
+
+impl ChangelogSettings for Settings {
+    fn get_template_context(&self) -> Option<RemoteContext> {
+        let remote = self.changelog.remote.as_ref().cloned();
+        let repository = self.changelog.repository.as_ref().cloned();
+        let owner = self.changelog.owner.as_ref().cloned();
+
+        RemoteContext::try_new(remote, repository, owner)
+    }
+
+    fn get_changelog_template(&self) -> Result<Template, ChangelogError> {
+        let context = self.get_template_context();
+        let template = self.changelog.template.as_deref().unwrap_or("default");
+
+        // TODO: there should be a unified settings
+        Template::from_arg(template, context, false)
+    }
+
+    fn get_package_changelog_template(&self) -> Result<Template, ChangelogError> {
+        let context = self.get_template_context();
+        let template = self
+            .changelog
+            .package_template
+            .as_deref()
+            .unwrap_or("package_default");
+
+        let template = match template {
+            "remote" => "package_remote",
+            "full_hash" => "package_full_hash",
+            template => template,
+        };
+
+        // TODO: there should be a unified settings
+        Template::from_arg(template, context, false)
+    }
+
+    fn get_monorepo_changelog_template(&self) -> Result<Template, ChangelogError> {
+        let context = self.get_template_context();
+        let template = self
+            .changelog
+            .template
+            .as_deref()
+            .unwrap_or("monorepo_default");
+
+        let template = match template {
+            "remote" => "monorepo_remote",
+            "full_hash" => "monorepo_full_hash",
+            template => template,
+        };
+
+        // TODO: there should be a unified settings
+        Template::from_arg(template, context, false)
+    }
+}
 
 const DEFAULT_TEMPLATE: &[u8] = include_bytes!("template/simple.tera");
 const DEFAULT_TEMPLATE_NAME: &str = "default";

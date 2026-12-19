@@ -4,14 +4,15 @@ use crate::command::bump::{BumpOptions, HookRunOptions};
 use crate::conventional::changelog::context::{
     MonoRepoContext, PackageBumpContext, PackageContext,
 };
+use crate::conventional::changelog::template::ChangelogSettings;
 use crate::conventional::changelog::ReleaseType;
 use crate::conventional::version::{Increment, IncrementCommand};
 use crate::git::error::TagError;
 use crate::git::tag::{Tag, TagLookUpOptions};
 use crate::hook::HookVersion;
-use crate::settings::MonoRepoPackage;
-use crate::{settings, CocoGitto, SETTINGS};
+use crate::{CocoGitto, SETTINGS};
 use anyhow::{bail, Result};
+use cocogitto_settings::MonoRepoPackage;
 
 use log::{info, warn};
 use tera::Tera;
@@ -196,7 +197,7 @@ impl CocoGitto {
 
             changelog.pretty_print_bump_summary()?;
 
-            let path = settings::changelog_path();
+            let path = SETTINGS.changelog_path();
             let template = SETTINGS.get_monorepo_changelog_template()?;
 
             changelog.write_to_file(
@@ -329,7 +330,7 @@ impl CocoGitto {
 
             changelog.pretty_print_bump_summary()?;
 
-            let path = settings::changelog_path();
+            let path = SETTINGS.changelog_path();
             let template = SETTINGS.get_monorepo_changelog_template()?;
 
             changelog.write_to_file(

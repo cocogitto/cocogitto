@@ -1,9 +1,9 @@
-use crate::conventional::error::closest_match;
 use config::ConfigError;
 use serde::de::StdError;
 use std::fmt::{Debug, Display, Formatter};
 use std::path::{Path, PathBuf};
 
+/// Error returned when loading or deserializing Cocogitto settings.
 #[derive(Debug)]
 pub struct SettingError {
     path: Option<PathBuf>,
@@ -55,6 +55,52 @@ fn unknown_field_suggestion(cause: &str) -> Option<(String, String)> {
         .collect();
     let suggestion = closest_match(field, &candidates)?;
     Some((field.to_string(), suggestion.to_string()))
+}
+
+fn closest_match<'a>(input: &str, candidates: &'a [String]) -> Option<&'a str> {
+    let input = input.to_lowercase();
+    if input.is_empty() {
+        return None;
+    }
+
+    if let Some(exact) = candidates.iter().find(|c| c.to_lowercase() == input) {
+        return Some(exact);
+    }
+
+    let prefix_match = candidates
+        .iter()
+        .filter(|c| c.len() >= 2 && input.len() >= 2)
+        .filter(|c| {
+            let c = c.to_lowercase();
+            input.starts_with(&c) || c.starts_with(&input)
+        })
+        .max_by_key(|c| c.len());
+
+    if let Some(candidate) = prefix_match {
+        return Some(candidate);
+    }
+
+    let max_distance = if input.len() <= 3 { 1 } else { 2 };
+    candidates
+        .iter()
+        .map(|c| (levenshtein(&input, &c.to_lowercase()), c))
+        .filter(|(distance, _)| *distance <= max_distance)
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, c)| c.as_str())
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut previous: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut current = vec![i + 1; b.len() + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let substitution = previous[j] + usize::from(ca != *cb);
+            current[j + 1] = substitution.min(previous[j + 1] + 1).min(current[j] + 1);
+        }
+        previous = current;
+    }
+    previous[b.len()]
 }
 
 impl From<ConfigError> for SettingError {

@@ -9,11 +9,11 @@ use sealed_test::prelude::*;
 use speculoos::prelude::*;
 
 use cocogitto::command::bump::{BumpOptions, PackageBumpOptions};
-use cocogitto::settings::{MonoRepoPackage, MonorepoConfig, Settings};
 use cocogitto::{
     conventional::version::{IncrementCommand, PreCommand},
     CocoGitto,
 };
+use cocogitto_settings::{MonoRepoPackage, MonorepoConfig, Settings};
 use cocogitto_test_helpers::*;
 
 #[sealed_test]

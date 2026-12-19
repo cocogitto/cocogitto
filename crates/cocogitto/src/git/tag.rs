@@ -310,8 +310,8 @@ mod test {
     use speculoos::prelude::*;
 
     use crate::git::tag::{Tag, TagLookUpOptions};
-    use crate::settings::{MonoRepoPackage, Settings};
     use crate::test_helpers::{commit, git_init_no_gpg, git_tag};
+    use cocogitto_settings::{MonoRepoPackage, Settings};
 
     #[test]
     fn should_compare_tags() -> Result<()> {
@@ -432,7 +432,7 @@ mod test {
         let mut packages = HashMap::new();
         packages.insert("one".to_string(), Default::default());
         let settings = Settings {
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -462,7 +462,7 @@ mod test {
         packages.insert("one".to_string(), Default::default());
         let settings = Settings {
             tag_prefix: Some("v".to_string()),
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -493,7 +493,7 @@ mod test {
         let settings = Settings {
             tag_prefix: Some("v".to_string()),
             monorepo_version_separator: Some("#".to_string()),
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),
@@ -647,7 +647,7 @@ mod test {
             from_latest_tag: true,
             ignore_merge_commits: true,
             tag_prefix: Some("v".to_string()),
-            monorepo: Some(crate::settings::MonorepoConfig {
+            monorepo: Some(cocogitto_settings::MonorepoConfig {
                 packages,
                 ..Default::default()
             }),

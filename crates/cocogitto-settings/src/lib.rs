@@ -1,28 +1,35 @@
 #![deny(missing_docs)]
+
+//! Configuration and settings for Cocogitto.
+
 use std::collections::HashMap;
 use std::fmt;
 use std::fmt::Formatter;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
-use crate::conventional::changelog::context::RemoteContext;
-use crate::conventional::commit::CommitConfig;
-use crate::git::repository::Repository;
-use crate::{resolve_config_path, SETTINGS};
-
-use crate::conventional::changelog::error::ChangelogError;
-use crate::conventional::changelog::template::Template;
-use crate::hook::Hooks;
-use crate::settings::error::SettingError;
 use config::{Config, File, FileFormat};
 use conventional_commit_parser::commit::CommitType;
 use maplit::hashmap;
 use once_cell::sync::Lazy;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
 
-pub(crate) type AuthorSettings = Vec<AuthorSetting>;
+mod commit_config;
+/// Errors returned while loading settings.
+pub mod error;
 
-mod error;
+pub use commit_config::CommitConfig;
+pub use error::SettingError;
+
+/// Mapping of Git author signatures to changelog usernames.
+pub type AuthorSettings = Vec<AuthorSetting>;
+
+/// Default config file path at the repository root.
+pub const DEFAULT_CONFIG_PATH: &str = "cog.toml";
+/// Config file location used when there is no `cog.toml` at the repository root.
+pub const DOT_CONFIG_PATH: &str = ".config/cog.toml";
+static CONFIG_PATH: OnceLock<String> = OnceLock::new();
+static DEFAULT_CONFIG_PATH_STRING: Lazy<String> = Lazy::new(|| DEFAULT_CONFIG_PATH.to_owned());
 
 /// # HookType
 /// Represents the type of hook that can be executed during version bumping.
@@ -35,6 +42,32 @@ pub enum HookType {
     PreBump,
     /// Hooks that run after the version bump
     PostBump,
+}
+
+/// The config path given with `--config`, or `cog.toml` when none was given.
+pub fn get_config_path() -> &'static String {
+    CONFIG_PATH.get().unwrap_or(&DEFAULT_CONFIG_PATH_STRING)
+}
+
+/// The config file to use for the repository in `repo_dir`, relative to it: the path given with
+/// `--config` if any, otherwise `cog.toml`, or `.config/cog.toml` when only that one exists.
+pub fn resolve_config_path(repo_dir: &Path) -> PathBuf {
+    if let Some(path) = CONFIG_PATH.get() {
+        return PathBuf::from(path);
+    }
+
+    if !repo_dir.join(DEFAULT_CONFIG_PATH).exists() && repo_dir.join(DOT_CONFIG_PATH).exists() {
+        return PathBuf::from(DOT_CONFIG_PATH);
+    }
+
+    PathBuf::from(DEFAULT_CONFIG_PATH)
+}
+
+/// Override the config file path used by settings loading.
+pub fn set_config_path(path: String) {
+    CONFIG_PATH
+        .set(path)
+        .expect("config path should not be set");
 }
 
 /// # Settings
@@ -571,37 +604,6 @@ pub struct AuthorSetting {
     pub username: String,
 }
 
-/// Looks up the username for a given Git commit author signature.
-///
-/// This function searches through the configured author mappings to find
-/// a match for the given author signature (typically an email address).
-///
-/// # Arguments
-///
-/// * `author` - The Git commit signature (email address) to look up
-///
-/// # Returns
-///
-/// * `Some(&str)` - The corresponding username if found
-/// * `None` - If no mapping is found for the given signature
-pub fn commit_username(author: &str) -> Option<&'static str> {
-    SETTINGS
-        .changelog
-        .authors
-        .iter()
-        .find(|author_map| author_map.signature == author)
-        .map(|author| author.username.as_str())
-}
-
-/// Returns the path to the changelog file as configured in settings.
-///
-/// # Returns
-///
-/// * `&'static PathBuf` - The path to the changelog file
-pub fn changelog_path() -> &'static PathBuf {
-    &SETTINGS.changelog.path
-}
-
 /// # BumpProfile
 /// A custom profile for configuring hooks that run before and after version bumps.
 ///
@@ -627,19 +629,21 @@ pub struct BumpProfile {
 }
 
 impl Settings {
+    /// Load settings from anything convertible into `Settings`, such as a repository or path.
     // Fails only if config exists and is malformed
-    pub(crate) fn get<T: TryInto<Settings, Error = SettingError>>(
+    pub fn get<T: TryInto<Settings, Error = SettingError>>(
         repository: T,
     ) -> Result<Self, SettingError> {
         repository.try_into()
     }
 
-    pub(crate) fn list_packages(&self) -> &HashMap<String, MonoRepoPackage> {
+    /// Returns the configured monorepo packages, or an empty map when not a monorepo.
+    pub fn list_packages(&self) -> &HashMap<String, MonoRepoPackage> {
         static EMPTY_PACKAGES: Lazy<HashMap<String, MonoRepoPackage>> = Lazy::new(HashMap::new);
         self.monorepo
             .as_ref()
             .map(|mr| &mr.packages)
-            .unwrap_or(&*EMPTY_PACKAGES)
+            .unwrap_or(&EMPTY_PACKAGES)
     }
 
     /// Loads and merges commit types configuration.
@@ -703,78 +707,6 @@ impl Settings {
         }
     }
 
-    /// Creates a template context for remote changelog generation.
-    ///
-    /// # Returns
-    ///
-    /// * `Option<RemoteContext>` - Context for remote template rendering, or None if not configured
-    pub fn get_template_context(&self) -> Option<RemoteContext> {
-        let remote = self.changelog.remote.as_ref().cloned();
-        let repository = self.changelog.repository.as_ref().cloned();
-        let owner = self.changelog.owner.as_ref().cloned();
-
-        RemoteContext::try_new(remote, repository, owner)
-    }
-
-    /// Gets the changelog template for the main repository.
-    ///
-    /// # Returns
-    ///
-    /// * `Result<Template, ChangelogError>` - The changelog template
-    pub fn get_changelog_template(&self) -> Result<Template, ChangelogError> {
-        let context = self.get_template_context();
-        let template = self.changelog.template.as_deref().unwrap_or("default");
-
-        // TODO: there should be a unified settings
-        Template::from_arg(template, context, false)
-    }
-
-    /// Gets the changelog template for package changelogs in monorepos.
-    ///
-    /// # Returns
-    ///
-    /// * `Result<Template, ChangelogError>` - The package changelog template
-    pub fn get_package_changelog_template(&self) -> Result<Template, ChangelogError> {
-        let context = self.get_template_context();
-        let template = self
-            .changelog
-            .package_template
-            .as_deref()
-            .unwrap_or("package_default");
-
-        let template = match template {
-            "remote" => "package_remote",
-            "full_hash" => "package_full_hash",
-            template => template,
-        };
-
-        // TODO: there should be a unified settings
-        Template::from_arg(template, context, false)
-    }
-
-    /// Gets the changelog template for monorepo changelogs.
-    ///
-    /// # Returns
-    ///
-    /// * `Result<Template, ChangelogError>` - The monorepo changelog template
-    pub fn get_monorepo_changelog_template(&self) -> Result<Template, ChangelogError> {
-        let context = self.get_template_context();
-        let template = self
-            .changelog
-            .template
-            .as_deref()
-            .unwrap_or("monorepo_default");
-
-        let template = match template {
-            "remote" => "monorepo_remote",
-            "full_hash" => "monorepo_full_hash",
-            template => template,
-        };
-
-        // TODO: there should be a unified settings
-        Template::from_arg(template, context, false)
-    }
-
     /// Returns the version separator for monorepo package tags.
     ///
     /// # Returns
@@ -805,37 +737,19 @@ impl Settings {
             .unwrap_or_default()
             .map(|package| package.path.as_path())
     }
-}
 
-impl Hooks for Settings {
-    fn bump_profiles(&self) -> &HashMap<String, BumpProfile> {
-        &self.bump_profiles
+    /// Looks up the username for a given Git commit author signature.
+    pub fn commit_username(&self, author: &str) -> Option<&str> {
+        self.changelog
+            .authors
+            .iter()
+            .find(|author_map| author_map.signature == author)
+            .map(|author| author.username.as_str())
     }
 
-    fn pre_bump_hooks(&self) -> &Vec<String> {
-        &self.pre_bump_hooks
-    }
-
-    fn post_bump_hooks(&self) -> &Vec<String> {
-        &self.post_bump_hooks
-    }
-}
-
-impl Hooks for MonoRepoPackage {
-    fn bump_profiles(&self) -> &HashMap<String, BumpProfile> {
-        &self.bump_profiles
-    }
-
-    fn pre_bump_hooks(&self) -> &Vec<String> {
-        self.pre_bump_hooks
-            .as_ref()
-            .unwrap_or(&SETTINGS.pre_package_bump_hooks)
-    }
-
-    fn post_bump_hooks(&self) -> &Vec<String> {
-        self.post_bump_hooks
-            .as_ref()
-            .unwrap_or(&SETTINGS.post_package_bump_hooks)
+    /// Returns the configured path to the changelog file.
+    pub fn changelog_path(&self) -> &PathBuf {
+        &self.changelog.path
     }
 }
 
@@ -856,25 +770,20 @@ impl TryFrom<String> for Settings {
     }
 }
 
-impl TryFrom<&Repository> for Settings {
+impl TryFrom<&Path> for Settings {
     type Error = SettingError;
 
-    fn try_from(repo: &Repository) -> Result<Self, Self::Error> {
-        match repo.get_repo_dir() {
-            Some(repo_path) => {
-                let config_path = resolve_config_path(repo_path);
-                let settings_path = repo_path.join(&config_path);
-                if settings_path.exists() {
-                    Config::builder()
-                        .add_source(File::from(settings_path))
-                        .build()
-                        .and_then(Config::try_deserialize)
-                        .map_err(|err| SettingError::in_file(&config_path, err))
-                } else {
-                    Ok(Settings::default())
-                }
-            }
-            None => Ok(Settings::default()),
+    fn try_from(repo_path: &Path) -> Result<Self, Self::Error> {
+        let config_path = resolve_config_path(repo_path);
+        let settings_path = repo_path.join(&config_path);
+        if settings_path.exists() {
+            Config::builder()
+                .add_source(File::from(settings_path))
+                .build()
+                .and_then(Config::try_deserialize)
+                .map_err(|err| SettingError::in_file(&config_path, err))
+        } else {
+            Ok(Settings::default())
         }
     }
 }
@@ -882,26 +791,27 @@ impl TryFrom<&Repository> for Settings {
 #[cfg(test)]
 mod test {
     use std::fs;
+    use std::path::Path;
 
     use conventional_commit_parser::commit::CommitType;
     use sealed_test::prelude::*;
     use speculoos::prelude::*;
 
-    use super::{DescriptionCase, Settings};
-    use crate::git::repository::Repository;
-    use crate::{test_helpers::git_init_no_gpg, COMMITS_METADATA};
+    use super::{resolve_config_path, DescriptionCase, Settings};
+    use crate::{DEFAULT_CONFIG_PATH, DOT_CONFIG_PATH};
 
-    #[sealed_test]
+    #[test]
     fn should_disable_default_commit_type() -> anyhow::Result<()> {
-        git_init_no_gpg()?;
         let settings = r#"
 [commit_types]
 feat = {}
 "#;
 
-        fs::write("cog.toml", settings)?;
-        assert_that!(COMMITS_METADATA.keys()).does_not_contain(&CommitType::Feature);
-        assert_that!(COMMITS_METADATA.keys()).contains(&CommitType::BugFix);
+        let settings = Settings::try_from(settings.to_string())?;
+        let commit_types = settings.load_commit_types();
+
+        assert_that!(commit_types.keys()).does_not_contain(&CommitType::Feature);
+        assert_that!(commit_types.keys()).contains(&CommitType::BugFix);
         Ok(())
     }
 
@@ -949,7 +859,6 @@ feat = {}
     #[sealed_test]
     fn should_load_summary_rules_settings() -> anyhow::Result<()> {
         // Arrange
-        git_init_no_gpg()?;
         let settings = r#"
 disallow_trailing_whitespace = true
 description_case = "uppercase"
@@ -957,8 +866,7 @@ description_case = "uppercase"
         fs::write("cog.toml", settings)?;
 
         // Act
-        let repo = Repository::open(".")?;
-        let settings = Settings::get(&repo)?;
+        let settings = Settings::try_from(Path::new("."))?;
 
         // Assert
         assert_that!(settings.disallow_trailing_whitespace).is_true();
@@ -995,5 +903,43 @@ description_case = "uppercase"
         let message = result.expect_err("invalid value").to_string();
         assert_that!(message).contains("invalid `description_case` value `lowercse`");
         assert_that!(message).contains("expected `lowercase` or `uppercase`");
+    }
+
+    #[sealed_test]
+    fn resolve_config_path_defaults_to_root_config() {
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(std::path::PathBuf::from(DEFAULT_CONFIG_PATH));
+    }
+
+    #[sealed_test]
+    fn resolve_config_path_uses_dot_config_when_only_one() -> anyhow::Result<()> {
+        // Arrange
+        fs::create_dir(".config")?;
+        fs::write(DOT_CONFIG_PATH, "")?;
+
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(std::path::PathBuf::from(DOT_CONFIG_PATH));
+        Ok(())
+    }
+
+    #[sealed_test]
+    fn resolve_config_path_prefers_root_config() -> anyhow::Result<()> {
+        // Arrange
+        fs::write(DEFAULT_CONFIG_PATH, "")?;
+        fs::create_dir(".config")?;
+        fs::write(DOT_CONFIG_PATH, "")?;
+
+        // Act
+        let path = resolve_config_path(Path::new("."));
+
+        // Assert
+        assert_that!(path).is_equal_to(std::path::PathBuf::from(DEFAULT_CONFIG_PATH));
+        Ok(())
     }
 }

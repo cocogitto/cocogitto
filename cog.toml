@@ -141,3 +141,16 @@ post_bump_hooks = [
     "cargo package",
     "cargo publish"
 ]
+
+[monorepo.packages.cocogitto-settings]
+path = "crates/cocogitto-settings"
+
+[monorepo.packages.cocogitto-settings.bump_profiles.manual]
+pre_bump_hooks = [
+    "cargo set-version --package {{package}} {{version}}",
+]
+
+post_bump_hooks = [
+    "cargo package",
+    "cargo publish"
+]

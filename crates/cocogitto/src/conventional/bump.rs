@@ -303,13 +303,14 @@ mod test {
     use speculoos::prelude::*;
 
     use crate::conventional::bump::Bump;
-    use crate::conventional::commit::{Commit, CommitConfig};
+    use crate::conventional::commit::Commit;
     use crate::conventional::error::BumpError;
     use crate::conventional::version::{Increment, IncrementCommand};
     use crate::git::repository::Repository;
     use crate::git::tag::Tag;
-    use crate::settings::{MonoRepoPackage, MonorepoConfig, Settings};
     use crate::test_helpers::{git_init_no_gpg, git_tag};
+    use cocogitto_settings::CommitConfig;
+    use cocogitto_settings::{MonoRepoPackage, MonorepoConfig, Settings};
 
     impl Commit {
         fn commit_fixture(commit_type: CommitType, is_breaking_change: bool) -> Self {
