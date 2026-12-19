@@ -75,7 +75,7 @@ impl Repository {
             .as_ref()
             .map(|m| m.packages.values())
             .unwrap_or_default()
-            .map(|package| &package.path)
+            .map(|package| package.path.strip_prefix(".").unwrap_or(&package.path))
             .collect();
 
         for (oid_of, commit) in commit_range.into_iter() {
@@ -458,6 +458,58 @@ mod test {
             repo.get_commit_range_for_package(RevSpecPattern2::full(), "one")?;
         asserting!("package with with only ignored path commit should have no commits for full range revspec")
             .that(&commit_range_package.0).has_length(0);
+
+        Ok(())
+    }
+
+    #[sealed_test]
+    fn package_path_with_leading_dot_slash_and_trailing_slash_matches_commits() -> Result<()> {
+        let repo = git_init_no_gpg()?;
+        let mut packages = HashMap::new();
+        packages.insert(
+            "one".to_string(),
+            MonoRepoPackage {
+                path: PathBuf::from("./one/"),
+                include: vec![String::from("./shared/**"), String::from("./README.md")],
+                ignore: vec![String::from("./one/ignored/**")],
+                ..Default::default()
+            },
+        );
+
+        let settings = Settings {
+            monorepo: Some(crate::settings::MonorepoConfig {
+                packages,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+
+        let settings = toml::to_string(&settings)?;
+        mkdir(&["shared", "one/ignored"])?;
+
+        run_cmd!(
+            echo $settings > cog.toml;
+            git add .;
+            git commit -m "chore: First commit";
+            echo a > one/file;
+            git add .;
+            git commit -m "feat: package change";
+            echo b > shared/file;
+            git add .;
+            git commit -m "feat: shared change";
+            echo c > one/ignored/file;
+            git add .;
+            git commit -m "feat: ignored change";
+        )?;
+
+        let commit_range_package =
+            repo.get_commit_range_for_package(RevSpecPattern2::full(), "one")?;
+        assert_that!(commit_range_package.0).has_length(2);
+
+        let commit_range_global =
+            repo.get_commit_range_for_monorepo_global(RevSpecPattern2::full())?;
+        // First commit + shared/file (one/file and one/ignored/file are under package path `one`)
+        assert_that!(commit_range_global.0).has_length(2);
 
         Ok(())
     }
