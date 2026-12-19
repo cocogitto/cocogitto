@@ -6,6 +6,8 @@ mod config;
 mod get_version;
 mod git_hooks;
 mod init;
+#[cfg(unix)]
+mod log;
 mod resolver_integration_test;
 mod verify;
 
