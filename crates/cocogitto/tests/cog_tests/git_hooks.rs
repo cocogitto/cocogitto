@@ -2,7 +2,7 @@ use std::path::Path;
 use std::process::Command;
 use std::{fs, process};
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use assert_cmd::prelude::*;

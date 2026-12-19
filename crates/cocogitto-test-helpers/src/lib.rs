@@ -1,32 +1,22 @@
-use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use anyhow::anyhow;
 use anyhow::Result;
-use assert_cmd::Command;
 use cmd_lib::{run_cmd, run_fun};
+use git2::Repository;
+use semver::Version;
 use speculoos::assert_that;
 use speculoos::iter::ContainingIntoIterAssertions;
 use speculoos::option::OptionAssertions;
 
-use cocogitto::get_config_path;
-use cocogitto::git::tag::Tag;
-use cocogitto::settings::{MonoRepoPackage, MonorepoConfig, Settings};
+pub fn init_monorepo(config: &str) -> Result<()> {
+    let settings = format!(
+        r#"{config}
 
-pub fn init_monorepo(settings: &mut Settings) -> Result<()> {
-    let mut packages = HashMap::new();
-    packages.insert(
-        "one".to_string(),
-        MonoRepoPackage {
-            path: PathBuf::from("one"),
-            ..Default::default()
-        },
+[monorepo.packages.one]
+path = "one"
+"#
     );
-    settings.monorepo = Some(MonorepoConfig {
-        packages,
-        ..Default::default()
-    });
-    let settings = toml::to_string(&settings)?;
 
     git_init()?;
     mkdir(&["one"])?;
@@ -53,6 +43,15 @@ pub fn git_init() -> Result<()> {
     )?;
 
     Ok(())
+}
+
+pub fn git_init_no_gpg() -> Result<Repository> {
+    run_cmd!(
+        git init -b master;
+        git config --local commit.gpgsign false;
+    )?;
+
+    Ok(Repository::open(".")?)
 }
 
 /// - Init a repository in the given path
@@ -102,6 +101,14 @@ pub fn git_commit(message: &str) -> Result<String> {
     .map_err(|e| anyhow!(e))
 }
 
+/// Create an empty git commit and return its sha1
+pub fn commit(message: &str) -> Result<String> {
+    Ok(run_fun!(
+        git commit --allow-empty -q -m $message;
+        git log --format=%H -n 1;
+    )?)
+}
+
 /// Create an empty git commit and return the short sha1
 pub fn git_commit_short(message: &str) -> Result<String> {
     run_fun!(
@@ -134,10 +141,10 @@ pub fn assert_tag_does_not_exist(tag: &str) -> Result<()> {
 
 pub fn assert_latest_tag(tag: &str) -> Result<()> {
     let tags = run_fun!(git --no-pager tag)?;
-    let tag = Tag::from_str(tag, None)?;
-    let mut tags: Vec<Tag> = tags
+    let tag = Version::parse(tag)?;
+    let mut tags: Vec<Version> = tags
         .split('\n')
-        .filter_map(|tag| Tag::from_str(tag, None).ok())
+        .filter_map(|tag| Version::parse(tag).ok())
         .collect();
 
     tags.sort();
@@ -165,16 +172,6 @@ pub fn git_log_head_sha() -> Result<String> {
 
 /// Create an empty `cog.toml` config file in the current directory
 pub fn create_empty_config() -> Result<()> {
-    std::fs::File::create(get_config_path())?;
+    std::fs::File::create("cog.toml")?;
     Ok(())
-}
-
-/// Run `cog bump -a` and return the short sha1 of the created commit
-pub fn cog_bump_auto() -> Result<String> {
-    Command::new(assert_cmd::cargo_bin!("cog"))
-        .arg("bump")
-        .arg("--auto")
-        .assert()
-        .success();
-    Ok(run_fun!(git log --format=%h -n 1)?)
 }

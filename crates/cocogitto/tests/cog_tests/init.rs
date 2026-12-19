@@ -4,7 +4,7 @@ use std::str::FromStr;
 
 use cocogitto::DEFAULT_CONFIG_PATH;
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use assert_cmd::prelude::*;
