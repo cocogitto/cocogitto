@@ -5,9 +5,7 @@ use assert_cmd::prelude::*;
 use predicates::prelude::predicate;
 use sealed_test::prelude::*;
 
-use cocogitto::settings::Settings;
-
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 #[sealed_test]
 fn get_initial_version_expected_error() -> Result<()> {
@@ -148,7 +146,7 @@ fn get_version_after_bump_fallback_not_used_ok() -> Result<()> {
 
 #[sealed_test]
 fn get_initial_version_of_monorepo_expected_error() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("get-version")
@@ -161,7 +159,7 @@ fn get_initial_version_of_monorepo_expected_error() -> Result<()> {
 
 #[sealed_test]
 fn get_initial_version_of_monorepo_package_expected_error() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("get-version")
@@ -175,7 +173,7 @@ fn get_initial_version_of_monorepo_package_expected_error() -> Result<()> {
 
 #[sealed_test]
 fn get_version_of_monorepo_package_having_no_own_version_expected_error() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -203,7 +201,7 @@ fn get_version_of_monorepo_package_having_no_own_version_expected_error() -> Res
 
 #[sealed_test]
 fn get_version_of_monorepo_package_having_own_version_ok() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")

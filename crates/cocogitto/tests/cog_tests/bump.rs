@@ -1,11 +1,10 @@
 use std::process::Command;
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use assert_cmd::prelude::*;
 use cmd_lib::run_cmd;
-use cocogitto::settings::Settings;
 use indoc::indoc;
 use sealed_test::prelude::*;
 use speculoos::prelude::*;
@@ -142,11 +141,7 @@ fn disable_changelog_disables_changelog_generation() -> Result<()> {
 
 #[sealed_test]
 fn disable_changelog_disables_changelog_generation_for_monorepos() -> Result<()> {
-    let mut settings = Settings {
-        disable_changelog: true,
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("disable_changelog = true")?;
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
         .arg("--auto")
@@ -161,11 +156,7 @@ fn disable_changelog_disables_changelog_generation_for_monorepos() -> Result<()>
 
 #[sealed_test]
 fn disable_changelog_disables_changelog_generation_for_packages() -> Result<()> {
-    let mut settings = Settings {
-        disable_changelog: true,
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("disable_changelog = true")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -483,7 +474,7 @@ fn bump_with_profile_hook() -> Result<()> {
 
 #[sealed_test]
 fn monorepo_dry_run() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -504,7 +495,7 @@ fn monorepo_dry_run() -> Result<()> {
 
 #[sealed_test]
 fn package_dry_run() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -523,7 +514,7 @@ fn package_dry_run() -> Result<()> {
 
 #[sealed_test]
 fn uncommitted_changes_should_throw_error_by_default() -> Result<()> {
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     run_cmd!(
         echo two > two;
@@ -541,12 +532,7 @@ fn uncommitted_changes_should_throw_error_by_default() -> Result<()> {
 
 #[sealed_test]
 fn uncommitted_changes_should_not_throw_error_with_option() -> Result<()> {
-    let mut settings = Settings {
-        skip_untracked: true,
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo("skip_untracked = true")?;
 
     run_cmd!(
         echo two > two;
@@ -569,10 +555,7 @@ fn uncommitted_changes_should_not_throw_error_with_option() -> Result<()> {
 
 #[sealed_test]
 fn bump_package_with_default_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -593,11 +576,7 @@ fn bump_package_with_default_skip_ci_ok() -> Result<()> {
 
 #[sealed_test]
 fn bump_package_with_cog_toml_defined_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        skip_ci: String::from("[ci-skip]"),
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo(r#"skip_ci = "[ci-skip]""#)?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -618,11 +597,7 @@ fn bump_package_with_cog_toml_defined_skip_ci_ok() -> Result<()> {
 
 #[sealed_test]
 fn bump_package_with_skip_ci_override_option_takes_precedence() -> Result<()> {
-    let mut settings = Settings {
-        skip_ci: String::from("[ci-skip]"),
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo(r#"skip_ci = "[ci-skip]""#)?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -707,10 +682,7 @@ fn bump_standard_repository_skip_ci_override_option_takes_precedence() -> Result
 
 #[sealed_test]
 fn bump_monorepo_with_default_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -729,10 +701,7 @@ fn bump_monorepo_with_default_skip_ci_ok() -> Result<()> {
 
 #[sealed_test]
 fn bump_monorepo_manual_increment_with_default_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -751,11 +720,7 @@ fn bump_monorepo_manual_increment_with_default_skip_ci_ok() -> Result<()> {
 
 #[sealed_test]
 fn bump_monorepo_with_cog_toml_defined_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        skip_ci: String::from("[ci-skip]"),
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo(r#"skip_ci = "[ci-skip]""#)?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -774,12 +739,7 @@ fn bump_monorepo_with_cog_toml_defined_skip_ci_ok() -> Result<()> {
 
 #[sealed_test]
 fn bump_monorepo_skip_ci_override_option_takes_precedence() -> Result<()> {
-    let mut settings = Settings {
-        skip_ci: String::from("[ci-skip]"),
-        ..Default::default()
-    };
-
-    init_monorepo(&mut settings)?;
+    init_monorepo(r#"skip_ci = "[ci-skip]""#)?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -799,11 +759,7 @@ fn bump_monorepo_skip_ci_override_option_takes_precedence() -> Result<()> {
 
 #[sealed_test]
 fn bump_only_package_with_default_skip_ci_ok() -> Result<()> {
-    let mut settings = Settings {
-        generate_mono_repository_global_tag: false,
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("generate_mono_repository_global_tag = false")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -936,11 +892,7 @@ fn override_default_commit() -> Result<()> {
 
 #[sealed_test]
 fn disable_commit_creation_monorepo_ok() -> Result<()> {
-    let mut settings = Settings {
-        disable_bump_commit: true,
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("disable_bump_commit = true")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")
@@ -963,11 +915,7 @@ fn disable_commit_creation_monorepo_ok() -> Result<()> {
 
 #[sealed_test]
 fn disable_commit_creation_package_ok() -> Result<()> {
-    let mut settings = Settings {
-        disable_bump_commit: true,
-        ..Default::default()
-    };
-    init_monorepo(&mut settings)?;
+    init_monorepo("disable_bump_commit = true")?;
 
     Command::new(assert_cmd::cargo_bin!("cog"))
         .arg("bump")

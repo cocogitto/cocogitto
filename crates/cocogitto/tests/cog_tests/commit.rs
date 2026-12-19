@@ -1,7 +1,7 @@
 use std::process::Command;
 use std::{ffi::OsStr, fs};
 
-use crate::helpers::*;
+use cocogitto_test_helpers::*;
 
 use anyhow::Result;
 use assert_cmd::prelude::*;
