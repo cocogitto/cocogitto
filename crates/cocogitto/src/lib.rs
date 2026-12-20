@@ -112,7 +112,13 @@ pub enum CommitHook {
 #[cfg(windows)]
 fn git_hook_command(hook_path: &Path, first_line: &str) -> Result<Command, Git2Error> {
     if let Some(interpreter) = shebang_interpreter(first_line) {
-        let file_name = Path::new(&interpreter)
+        let tokens: Vec<&str> = interpreter.split_whitespace().collect();
+
+        if tokens.is_empty() {
+            return windows_shell_command(hook_path);
+        }
+
+        let file_name = Path::new(tokens[0])
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
@@ -122,24 +128,42 @@ fn git_hook_command(hook_path: &Path, first_line: &str) -> Result<Command, Git2E
         }
 
         // `#!/usr/bin/env python3`: resolve `python3` from PATH.
-        let resolved = if file_name == "env" {
-            first_line
-                .split_whitespace()
-                .nth(2)
-                .and_then(|name| which::which(name).ok())
+        // `#!/usr/bin/env -S python3 -u`: skip flags, resolve `python3`, forward `-u`.
+        let (interpreter_name, interpreter_args) = if file_name == "env" {
+            let name_pos = tokens
+                .iter()
+                .skip(1)
+                .position(|token| !token.starts_with('-'));
+
+            match name_pos {
+                Some(pos) => {
+                    let idx = pos + 1;
+                    (tokens[idx], &tokens[idx + 1..])
+                }
+                None => {
+                    return Err(Git2Error::GitHookError(format!(
+                        "Cannot run hook {}: shebang uses 'env' but no interpreter was specified",
+                        hook_path.display()
+                    )));
+                }
+            }
         } else {
-            which::which(file_name).ok()
+            (file_name, &tokens[1..])
         };
+
+        let resolved = which::which(interpreter_name).ok();
 
         if let Some(interpreter_path) = resolved {
             let mut command = Command::new(interpreter_path);
+            command.args(interpreter_args);
             command.arg(hook_path);
             return Ok(command);
         }
 
         return Err(Git2Error::GitHookError(format!(
-            "Cannot run hook {}: interpreter '{interpreter}' from shebang was not found on PATH",
-            hook_path.display()
+            "Cannot run hook {}: interpreter '{}' from shebang was not found on PATH",
+            hook_path.display(),
+            interpreter_name
         )));
     }
 
