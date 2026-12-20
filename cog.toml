@@ -23,16 +23,28 @@ pre_bump_hooks = [
 # `{{version}}` will be interpreted as your target version
 post_bump_hooks = [
     "git push",
-    "git push origin {{version}}",
-    "cargo package",
-    "cargo publish"
+    "git push --tags"
+]
+
+# A list of commands to run BEFORE bumping a package version.
+# `{{package}}` will be interpreted as the package name being bumped
+# `{{version}}` will be interpreted as the target version
+# Changes produced by these hooks are staged and committed with the version commit.
+pre_package_bump_hooks = [
+    "cargo set-version --package {{package}} {{version}}"
 ]
 
 # A list of commands to run AFTER bumping a package version.
 # `{{package}}` will be interpreted as the package name being bumped
 # `{{version}}` will be interpreted as the target version
+# Runs once per bumped package, in dependency order, from the package directory.
+# The push runs first so tags are on the remote before anything is published:
+# git history is mutable, crates.io versions are not.
 post_package_bump_hooks = [
-    "cargo set-version --package {{package}} {{version}}"
+    "git push",
+    "git push --tags",
+    "cargo package",
+    "cargo publish"
 ]
 
 # A custom named bump profile, the inner post/pre bump hook will be used

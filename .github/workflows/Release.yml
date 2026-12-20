@@ -29,22 +29,34 @@ jobs:
 
       - run: cargo login ${{secrets.CARGO_TOKEN}}
 
-      - name: SemVer release
-        id: release
-        uses: cocogitto/cocogitto-action@v3
+      - name: Conventional commit check
+        uses: cocogitto/cocogitto-action@v4.2.0
         with:
-          check-latest-tag-only: true
-          release: true
+          command: check
+          args: --from-latest-tag
           git-user: "github-actions"
           git-user-email: "github-actions@github.com"
 
+      - name: SemVer release
+        id: release
+        uses: cocogitto/cocogitto-action@v4.2.0
+        with:
+          command: bump
+          args: --auto
+          git-user: "github-actions"
+          git-user-email: "github-actions@github.com"
+
+      - name: Resolve released version
+        id: version
+        run: echo "version=$(git tag --points-at HEAD | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)" >> "$GITHUB_OUTPUT"
+
       - name: Generate Changelog
-        run: cog changelog --at ${{ steps.release.outputs.version }} -t full_hash > GITHUB_CHANGELOG.md
+        run: cog changelog --at ${{ steps.version.outputs.version }} -t full_hash > GITHUB_CHANGELOG.md
 
       - name: Upload github release
         uses: softprops/action-gh-release@v1
         with:
           body_path: GITHUB_CHANGELOG.md
-          tag_name: ${{ steps.release.outputs.version }}
+          tag_name: ${{ steps.version.outputs.version }}
 
 
