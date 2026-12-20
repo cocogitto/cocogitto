@@ -159,36 +159,8 @@ impl OutputBuilder {
         let is_bat = pager.file_stem() == Some(&OsString::from("bat"));
 
         if is_less {
-            let has_r_flag = args
-                .iter()
-                .any(|arg| arg == "-R" || arg == "--RAW-CONTROL-CHARS");
-
-            let has_no_init_flag = args.iter().any(|arg| arg == "--no-init");
-
-            if !has_r_flag {
-                cmd.arg("--RAW-CONTROL-CHARS");
-            }
-
-            // Passing '--no-init' fixes a bug with '--quit-if-one-screen' in older
-            // versions of 'less'. Unfortunately, it also breaks mouse-wheel support.
-            //
-            // See: http://www.greenwoodsoftware.com/less/news.530.html
-            //
-            // For newer versions (530 or 558 on Windows), we omit '--no-init' as it
-            // is not needed anymore.
-            if !has_no_init_flag {
-                match less_version() {
-                    None => {
-                        cmd.arg("--no-init");
-                    }
-                    Some(version) if (version < 530 || (cfg!(windows) && version < 558)) => {
-                        cmd.arg("--no-init");
-                    }
-                    _ => {}
-                }
-            }
-
-            cmd.env("LESSCHARSET", "UTF-8");
+            cmd.args(default_less_args(args, less_version(pager)))
+                .env("LESSCHARSET", "UTF-8");
         }
 
         if is_bat {
@@ -205,17 +177,119 @@ impl OutputBuilder {
     }
 }
 
-fn less_version() -> Option<usize> {
-    let cmd = Command::new("less").arg("--version").output().ok()?;
-    parse_less_version(&cmd.stdout)
+fn default_less_args(
+    args: &[String],
+    version: Option<usize>,
+) -> impl Iterator<Item = &'static str> {
+    let has_raw_flag = args
+        .iter()
+        .any(|arg| arg == "-R" || arg == "--RAW-CONTROL-CHARS");
+    let has_no_init_flag = args.iter().any(|arg| arg == "--no-init");
+
+    // Older GNU less needs --no-init for --quit-if-one-screen to work. Newer GNU
+    // less doesn't need it, and BusyBox doesn't support it.
+    // See: http://www.greenwoodsoftware.com/less/news.530.html
+    let needs_no_init =
+        version.is_some_and(|version| version < 530 || (cfg!(windows) && version < 558));
+
+    [
+        (!has_raw_flag).then_some("-R"),
+        (needs_no_init && !has_no_init_flag).then_some("--no-init"),
+    ]
+    .into_iter()
+    .flatten()
+}
+
+fn less_version(pager: &Path) -> Option<usize> {
+    let output = Command::new(pager).arg("--version").output().ok()?;
+    parse_less_version(&output.stdout)
 }
 
 fn parse_less_version(output: &[u8]) -> Option<usize> {
-    if output.starts_with(b"less ") {
-        let version = std::str::from_utf8(&output[5..]).ok()?;
-        let end = version.find(' ')?;
-        version[..end].parse::<usize>().ok()
-    } else {
-        None
+    let mut words = std::str::from_utf8(output).ok()?.split_ascii_whitespace();
+    if words.next()? != "less" {
+        return None;
+    }
+    words.next()?.parse().ok()
+}
+
+#[cfg(test)]
+mod test {
+    use super::*;
+
+    #[test]
+    fn parse_less_version_returns_none_for_busybox_output() {
+        // Arrange
+        let output = b"BusyBox v1.37.0 (2025-12-16 14:19:28 UTC) multi-call binary.";
+
+        // Act
+        let version = parse_less_version(output);
+
+        // Assert
+        assert_eq!(version, None);
+    }
+
+    #[test]
+    fn parse_less_version_returns_some_for_gnu_less_output() {
+        // Arrange
+        let output = b"less 661 (GNU regular expressions)";
+
+        // Act
+        let version = parse_less_version(output);
+
+        // Assert
+        assert_eq!(version, Some(661));
+    }
+
+    #[test]
+    fn parse_less_version_accepts_output_without_metadata() {
+        // Arrange
+        let output = b"less 661\n";
+
+        // Act
+        let version = parse_less_version(output);
+
+        // Assert
+        assert_eq!(version, Some(661));
+    }
+
+    #[test]
+    fn busybox_less_only_gets_the_short_raw_control_chars_flag() {
+        // Arrange
+        let version = parse_less_version(b"BusyBox v1.37.0");
+
+        // Act
+        let args: Vec<_> = default_less_args(&[], version).collect();
+
+        // Assert
+        assert_eq!(args, ["-R"]);
+    }
+
+    #[test]
+    fn gnu_less_gets_no_init_only_below_the_platform_cutoff() {
+        // Arrange
+        let cutoff = if cfg!(windows) { 558 } else { 530 };
+
+        // Act
+        let older_args: Vec<_> = default_less_args(&[], Some(cutoff - 1)).collect();
+        let newer_args: Vec<_> = default_less_args(&[], Some(cutoff)).collect();
+
+        // Assert
+        assert_eq!(older_args, ["-R", "--no-init"]);
+        assert_eq!(newer_args, ["-R"]);
+    }
+
+    #[test]
+    fn user_supplied_less_flags_are_not_duplicated() {
+        for raw_flag in ["-R", "--RAW-CONTROL-CHARS"] {
+            // Arrange
+            let args = [raw_flag.to_owned(), "--no-init".to_owned()];
+
+            // Act
+            let defaults: Vec<_> = default_less_args(&args, Some(529)).collect();
+
+            // Assert
+            assert!(defaults.is_empty());
+        }
     }
 }
