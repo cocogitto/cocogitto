@@ -11,13 +11,13 @@ description = "Dependency resolver for Cocogitto"
 [dependencies]
 cargo_metadata.workspace = true
 petgraph.workspace = true
-speculoos.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 serde-xml-rs.workspace = true
 
 [dev-dependencies]
 anyhow.workspace = true
+speculoos.workspace = true
 
 [[test]]
 name = "cargo_workspace"
