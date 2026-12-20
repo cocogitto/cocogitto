@@ -1,0 +1,9 @@
+# sealed_test (through rusty-forkfork) re-executes the current test binary in a
+# child process for every sealed test. On Windows runners this spawn
+# intermittently fails with ERROR_ACCESS_DENIED (os error 5), which fails a
+# random test on each run. Retry failed tests on Windows to absorb these
+# transient spawn failures; a test that passes on retry is reported as flaky
+# and treated as successful.
+[[profile.default.overrides]]
+platform = 'cfg(target_os = "windows")'
+retries = { backoff = "fixed", count = 2, delay = "1s" }

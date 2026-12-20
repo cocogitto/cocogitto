@@ -6,14 +6,15 @@ use std::io::{self, Read};
 use std::path::PathBuf;
 
 use cocogitto::conventional::changelog::context::RemoteContext;
-use cocogitto::conventional::changelog::template::Template;
+use cocogitto::conventional::changelog::template::{ChangelogSettings, Template};
 use cocogitto::conventional::changelog::ReleaseType;
 use cocogitto::conventional::commit as conv_commit;
 use cocogitto::conventional::version::{IncrementCommand, PreCommand};
 
 use cocogitto::log::filter::{CommitFilter, CommitFilters};
 use cocogitto::log::output::Output;
-use cocogitto::{check_settings, set_config_path, CocoGitto, CommitHook, SETTINGS};
+use cocogitto::{check_settings, CocoGitto, CommitHook, SETTINGS};
+use cocogitto_settings::{set_config_path, GitHookType};
 
 use crate::commit::prepare_edit_message;
 use anyhow::{bail, Context, Result};
@@ -23,7 +24,6 @@ use clap_complete::{shells, Generator};
 use clap_complete_nushell::Nushell;
 use cocogitto::command::bump::{BumpOptions, PackageBumpOptions};
 use cocogitto::command::commit::CommitOptions;
-use cocogitto::settings::GitHookType;
 
 fn hook_profiles() -> PossibleValuesParser {
     let profiles = SETTINGS

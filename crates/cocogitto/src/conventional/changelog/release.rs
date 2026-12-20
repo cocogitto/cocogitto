@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::conventional::commit::Commit;
 use crate::git::oid::ReleaseVersion;
 use crate::git::rev::CommitIter;
-use crate::{settings, SETTINGS};
+use crate::SETTINGS;
 use colored::Colorize;
 
 use crate::conventional::changelog::error::ChangelogError;
@@ -123,8 +123,9 @@ pub struct ChangelogCommit {
 
 impl From<Commit> for ChangelogCommit {
     fn from(commit: Commit) -> Self {
-        let author_username =
-            settings::commit_username(&commit.author).map(|username| username.to_string());
+        let author_username = SETTINGS
+            .commit_username(&commit.author)
+            .map(|username| username.to_string());
 
         ChangelogCommit {
             author_username,
@@ -164,7 +165,7 @@ impl<'a> From<&'a Footer> for ChangelogFooter<'a> {
                     .map(str::trim)
                     .unwrap_or(footer.content.as_str());
 
-                let username = settings::commit_username(user);
+                let username = SETTINGS.commit_username(user);
 
                 Self::GithubCoAuthoredBy { user, username }
             }

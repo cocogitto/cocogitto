@@ -2,9 +2,10 @@ use crate::command::bump::{BumpOptions, HookRunOptions};
 
 use crate::conventional::changelog::ReleaseType;
 
+use crate::conventional::changelog::template::ChangelogSettings;
 use crate::git::tag::{Tag, TagLookUpOptions};
 use crate::hook::HookVersion;
-use crate::{settings, CocoGitto, SETTINGS};
+use crate::{CocoGitto, SETTINGS};
 use anyhow::Result;
 use colored::*;
 use log::info;
@@ -33,7 +34,7 @@ impl CocoGitto {
             let changelog = self.get_changelog_with_target_version(pattern, tag.clone())?;
             changelog.pretty_print_bump_summary()?;
 
-            let path = settings::changelog_path();
+            let path = SETTINGS.changelog_path();
             let template = SETTINGS.get_changelog_template()?;
 
             changelog.write_to_file(path, template, ReleaseType::Standard)?;
