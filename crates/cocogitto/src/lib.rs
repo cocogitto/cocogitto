@@ -3,28 +3,25 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 
-use ::log::warn;
 use conventional_commit_parser::commit::{CommitType, ConventionalCommit};
 use conventional_commit_parser::parse_footers;
 use once_cell::sync::Lazy;
+
+use cocogitto_core::SETTINGS;
+use cocogitto_settings::{CommitConfig, Settings};
 
 use conventional::commit::Commit;
 use conventional::version::IncrementCommand;
 use error::BumpError;
 use git::repository::Repository;
 
-use cocogitto_settings::{CommitConfig, Settings};
-
-use crate::git::error::{Git2Error, TagError};
-
-use crate::git::tag::Tag;
+use crate::git::error::Git2Error;
 
 pub mod command;
 pub mod conventional;
 pub mod error;
 pub mod git;
 mod git_hook;
-pub mod hook;
 pub mod log;
 pub mod target;
 
@@ -46,19 +43,6 @@ impl TryFrom<&Repository> for Settings {
         }
     }
 }
-
-pub static SETTINGS: Lazy<Settings> = Lazy::new(|| {
-    if let Ok(repo) = Repository::open(".") {
-        let settings = Settings::get(&repo);
-        if let Err(err) = settings.as_ref() {
-            warn!("Failed to get config, falling back to default: {err}");
-        }
-
-        return settings.unwrap_or_default();
-    }
-
-    Settings::default()
-});
 
 // This cannot be carried by `Cocogitto` struct since we need it to be available in `Changelog`,
 // `Commit` etc. Be sure that `CocoGitto::new` is called before using this  in order to bypass

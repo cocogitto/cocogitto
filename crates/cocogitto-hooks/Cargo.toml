@@ -1,0 +1,24 @@
+[package]
+name = "cocogitto-hooks"
+version = "0.1.0"
+authors.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license = "MIT"
+repository = "https://github.com/cocogitto/cocogitto"
+description = "Bump hooks for Cocogitto"
+
+[dependencies]
+anyhow.workspace = true
+cocogitto-core.workspace = true
+cocogitto-settings.workspace = true
+pest.workspace = true
+pest_derive.workspace = true
+semver.workspace = true
+
+[dev-dependencies]
+cocogitto-test-helpers.workspace = true
+cmd_lib.workspace = true
+sealed_test.workspace = true
+speculoos.workspace = true
+toml.workspace = true

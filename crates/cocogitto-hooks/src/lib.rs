@@ -7,14 +7,15 @@ use std::process::Command;
 use std::str::FromStr;
 use std::{fmt, path};
 
-use crate::hook::parser::VersionAccessToken;
-use crate::{Tag, SETTINGS};
+use crate::parser::VersionAccessToken;
 use parser::Token;
 
 use anyhow::{anyhow, ensure, Result};
+use cocogitto_core::{Tag, SETTINGS};
 use cocogitto_settings::{BumpProfile, HookType, MonoRepoPackage, Settings};
 use semver::Version;
 
+/// Access to the bump hooks of a settings-like object.
 pub trait Hooks {
     fn bump_profiles(&self) -> &HashMap<String, BumpProfile>;
     fn pre_bump_hooks(&self) -> &Vec<String>;
@@ -71,6 +72,7 @@ impl Hooks for MonoRepoPackage {
     }
 }
 
+/// A `{{version}}` placeholder span inside an hook, with its parsed tokens.
 #[derive(Debug, Eq, PartialEq)]
 pub struct VersionSpan {
     range: Range<usize>,
@@ -78,13 +80,14 @@ pub struct VersionSpan {
     default_version: Option<Version>,
 }
 
+/// A tag attached to a hook version placeholder.
 #[derive(Debug)]
-pub(crate) struct HookVersion {
+pub struct HookVersion {
     pub prefixed_tag: Tag,
 }
 
 impl HookVersion {
-    pub(crate) fn new(tag: Tag) -> Self {
+    pub fn new(tag: Tag) -> Self {
         HookVersion { prefixed_tag: tag }
     }
 }
@@ -177,6 +180,7 @@ impl VersionSpan {
     }
 }
 
+/// An hook string with its parsed `{{version}}` placeholder spans.
 #[derive(Debug, Eq, PartialEq)]
 pub struct HookSpan {
     version_spans: Vec<VersionSpan>,
@@ -201,6 +205,7 @@ impl HookSpan {
     }
 }
 
+/// A bump hook command, with support for `{{version}}` placeholders.
 #[derive(Debug)]
 pub struct Hook(String);
 
@@ -220,7 +225,8 @@ impl fmt::Display for Hook {
 }
 
 impl Hook {
-    pub(crate) fn insert_versions(
+    /// Replaces the `{{version}}` placeholders of the hook with the given versions.
+    pub fn insert_versions(
         &mut self,
         current_version: Option<&HookVersion>,
         next_version: Option<&HookVersion>,
@@ -231,6 +237,7 @@ impl Hook {
         Ok(())
     }
 
+    /// Runs the hook command in `sh`, optionally from `package_path`.
     pub fn run(&self, package_path: Option<&path::Path>) -> Result<()> {
         let mut cmd = Command::new("sh");
         let cmd = cmd.arg("-c").arg(&self.0);
@@ -249,11 +256,12 @@ mod test {
     use std::collections::HashMap;
     use std::str::FromStr;
 
-    use crate::{Result, Tag};
+    use anyhow::Result;
+    use cocogitto_core::Tag;
 
-    use crate::hook::{Hook, HookVersion};
-    use crate::test_helpers::git_init_no_gpg;
+    use crate::{Hook, HookVersion};
     use cocogitto_settings::{MonoRepoPackage, Settings};
+    use cocogitto_test_helpers::git_init_no_gpg;
     use sealed_test::prelude::*;
     use semver::Version;
     use speculoos::prelude::*;

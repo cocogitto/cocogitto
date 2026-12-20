@@ -1,6 +1,6 @@
 use crate::git::error::Git2Error;
 use crate::git::repository::Repository;
-use crate::git::tag::Tag;
+use cocogitto_core::Tag;
 use git2::Oid;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -76,9 +76,9 @@ mod test {
     use crate::git::oid::CommitInfo;
     use crate::git::repository::Repository;
     use crate::git::rev::revspec::RevSpecPattern2;
-    use crate::git::tag::Tag;
     use crate::test_helpers::{commit, git_init_no_gpg, git_tag};
     use anyhow::Result;
+    use cocogitto_core::Tag;
     use git2::Oid;
     use sealed_test::prelude::*;
     use semver::Version;

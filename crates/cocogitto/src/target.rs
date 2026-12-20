@@ -1,4 +1,4 @@
-use crate::SETTINGS;
+use cocogitto_core::SETTINGS;
 use cocogitto_settings::MonoRepoPackage;
 
 /// The target of a cocogitto execution

@@ -6,11 +6,12 @@ use crate::conventional::changelog::context::{
 };
 use crate::conventional::changelog::template::ChangelogSettings;
 use crate::conventional::changelog::ReleaseType;
-use crate::conventional::version::{Increment, IncrementCommand};
-use crate::git::error::TagError;
-use crate::git::tag::{Tag, TagLookUpOptions};
-use crate::hook::HookVersion;
-use crate::{CocoGitto, SETTINGS};
+use cocogitto_core::{Increment, Tag, TagError, SETTINGS};
+use cocogitto_hooks::HookVersion;
+
+use crate::conventional::version::IncrementCommand;
+use crate::git::tag::TagLookUpOptions;
+use crate::CocoGitto;
 use anyhow::{bail, Result};
 use cocogitto_settings::MonoRepoPackage;
 

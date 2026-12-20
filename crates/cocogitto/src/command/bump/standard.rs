@@ -3,9 +3,11 @@ use crate::command::bump::{BumpOptions, HookRunOptions};
 use crate::conventional::changelog::ReleaseType;
 
 use crate::conventional::changelog::template::ChangelogSettings;
-use crate::git::tag::{Tag, TagLookUpOptions};
-use crate::hook::HookVersion;
-use crate::{CocoGitto, SETTINGS};
+use cocogitto_core::{Tag, SETTINGS};
+use cocogitto_hooks::HookVersion;
+
+use crate::git::tag::TagLookUpOptions;
+use crate::CocoGitto;
 use anyhow::Result;
 use colored::*;
 use log::info;

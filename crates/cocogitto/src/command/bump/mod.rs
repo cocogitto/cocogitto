@@ -1,20 +1,20 @@
 use crate::command::bump::prerelease::increment_prerelease;
+use crate::conventional::bump::Bump;
 use crate::conventional::changelog::release::Release;
 use crate::conventional::commit::Commit;
-use crate::git::error::TagError;
-use crate::git::oid::ReleaseVersion;
-
 use crate::conventional::error::BumpError as ConvBumpError;
 use crate::conventional::version::IncrementCommand;
 use crate::conventional::version::PreCommand;
+use crate::git::oid::ReleaseVersion;
 use crate::git::repository::Repository;
 use crate::git::rev::revspec::RevSpecPattern2;
-use crate::git::tag::{Tag, TagLookUpOptions};
-use crate::hook::{Hook, HookVersion, Hooks};
+use crate::git::tag::TagLookUpOptions;
 use crate::BumpError;
-use crate::{CocoGitto, COMMITS_METADATA, SETTINGS};
+use crate::{CocoGitto, COMMITS_METADATA};
 use anyhow::Result;
 use anyhow::{bail, ensure, Context};
+use cocogitto_core::{Tag, TagError, SETTINGS};
+use cocogitto_hooks::{Hook, HookVersion, Hooks};
 use cocogitto_settings::{HookType, MonoRepoPackage, Settings};
 use colored::Colorize;
 use conventional_commit_parser::commit::CommitType;

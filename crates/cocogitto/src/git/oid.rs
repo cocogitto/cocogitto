@@ -3,7 +3,7 @@ use std::fmt::{Display, Formatter};
 use git2::Oid;
 use serde::{Serialize, Serializer};
 
-use crate::git::tag::Tag;
+use cocogitto_core::Tag;
 
 /// A wrapper for git2 oid including tags and HEAD ref
 #[derive(Debug, PartialEq, Eq, Clone)]
