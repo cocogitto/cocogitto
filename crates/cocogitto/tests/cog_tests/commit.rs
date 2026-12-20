@@ -489,6 +489,88 @@ fn should_run_shebang_pre_commit_hook() -> Result<()> {
 }
 
 #[sealed_test]
+#[cfg(windows)]
+fn should_run_non_shell_shebang_pre_commit_hook() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    run_cmd!(git config --local core.hooksPath .git/hooks;)?;
+
+    fs::write(
+        ".git/hooks/pre-commit",
+        "#!/usr/bin/env perl\nprint \"running perl shebang pre-commit hook\\n\";\n",
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains(
+            "running perl shebang pre-commit hook",
+        ));
+
+    Ok(())
+}
+
+#[sealed_test]
+#[cfg(windows)]
+fn should_apply_env_shebang_options_pre_commit_hook() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    run_cmd!(git config --local core.hooksPath .git/hooks;)?;
+
+    fs::write(
+        ".git/hooks/pre-commit",
+        "#!/usr/bin/env -u COG_TEST_PARENT COG_TEST_CHILD=set perl\n\
+         print \"parent=\", (defined $ENV{COG_TEST_PARENT} ? $ENV{COG_TEST_PARENT} : \"unset\"), \", child=\", (defined $ENV{COG_TEST_CHILD} ? $ENV{COG_TEST_CHILD} : \"unset\"), \"\\n\";\n",
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        .env("COG_TEST_PARENT", "present")
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("parent=unset, child=set"));
+
+    Ok(())
+}
+
+#[sealed_test]
+#[cfg(windows)]
+fn should_run_native_executable_pre_commit_hook() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    run_cmd!(git config --local core.hooksPath .git/hooks;)?;
+
+    let system_root = std::env::var_os("SystemRoot").expect("SystemRoot should be set");
+    let whoami = std::path::PathBuf::from(system_root)
+        .join("System32")
+        .join("whoami.exe");
+    fs::copy(whoami, ".git/hooks/pre-commit")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}
+
+#[sealed_test]
 fn commit_in_git_worktree_should_work() -> Result<()> {
     // Arrange
     git_init()?;
