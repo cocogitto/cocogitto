@@ -40,10 +40,15 @@ pre_package_bump_hooks = [
 # Runs once per bumped package, in dependency order, from the package directory.
 # The push runs first so tags are on the remote before anything is published:
 # git history is mutable, crates.io versions are not.
+# cargo package is retried because its dependency resolution can race the
+# crates.io index right after the previous package was published (resolution
+# fails fast, before the verify build, so retries are cheap). Once package
+# resolves, publish re-resolves minutes later against a more propagated index,
+# so publish stays a plain fail-fast hook.
 post_package_bump_hooks = [
     "git push",
     "git push --tags",
-    "cargo package",
+    "i=0; until cargo package; do i=$((i+1)); [ $i -ge 5 ] && exit 1; sleep 60; done",
     "cargo publish"
 ]
 
