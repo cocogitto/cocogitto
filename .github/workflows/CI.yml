@@ -39,7 +39,7 @@ jobs:
             conventional_commit_check: true
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            force_lf: truhow to update the CI to trigger test, lint and build only when the rust crate is modified ?e
+            force_lf: true
           - os: ubuntu-latest
             target: armv7-unknown-linux-musleabihf
           - os: ubuntu-latest
