@@ -489,6 +489,60 @@ fn should_run_shebang_pre_commit_hook() -> Result<()> {
 }
 
 #[sealed_test]
+#[cfg(windows)]
+fn should_run_non_shell_shebang_pre_commit_hook() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    run_cmd!(git config --local core.hooksPath .git/hooks;)?;
+
+    fs::write(
+        ".git/hooks/pre-commit",
+        "#!/usr/bin/env perl\nprint \"running perl shebang pre-commit hook\\n\";\n",
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains(
+            "running perl shebang pre-commit hook",
+        ));
+
+    Ok(())
+}
+
+#[sealed_test]
+#[cfg(windows)]
+fn should_run_native_executable_pre_commit_hook() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    run_cmd!(git config --local core.hooksPath .git/hooks;)?;
+
+    let system_root = std::env::var_os("SystemRoot").expect("SystemRoot should be set");
+    let whoami = std::path::PathBuf::from(system_root)
+        .join("System32")
+        .join("whoami.exe");
+    fs::copy(whoami, ".git/hooks/pre-commit")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        // Assert
+        .assert()
+        .success();
+
+    Ok(())
+}
+
+#[sealed_test]
 fn commit_in_git_worktree_should_work() -> Result<()> {
     // Arrange
     git_init()?;
