@@ -103,6 +103,150 @@ pub enum CommitHook {
     PostCommit,
 }
 
+/// Build the command used to execute a git hook.
+///
+/// On Windows the kernel cannot interpret shebangs, so hooks are run through
+/// the interpreter named in the shebang, or through a POSIX shell shipped with
+/// Git when the hook has no shebang or uses a shell one. On Unix, shebang hooks
+/// are executed directly and the kernel resolves the interpreter for us.
+#[cfg(windows)]
+fn git_hook_command(hook_path: &Path, first_line: &str) -> Result<Command, Git2Error> {
+    if let Some(interpreter) = shebang_interpreter(first_line) {
+        let tokens: Vec<&str> = interpreter.split_whitespace().collect();
+
+        if tokens.is_empty() {
+            return windows_shell_command(hook_path);
+        }
+
+        let file_name = Path::new(tokens[0])
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default();
+
+        if is_posix_shell(file_name) {
+            return windows_shell_command(hook_path);
+        }
+
+        // `#!/usr/bin/env python3`: resolve `python3` from PATH.
+        // `#!/usr/bin/env -S python3 -u`: skip flags, resolve `python3`, forward `-u`.
+        let (interpreter_name, interpreter_args) = if file_name == "env" {
+            let name_pos = tokens
+                .iter()
+                .skip(1)
+                .position(|token| !token.starts_with('-'));
+
+            match name_pos {
+                Some(pos) => {
+                    let idx = pos + 1;
+                    (tokens[idx], &tokens[idx + 1..])
+                }
+                None => {
+                    return Err(Git2Error::GitHookError(format!(
+                        "Cannot run hook {}: shebang uses 'env' but no interpreter was specified",
+                        hook_path.display()
+                    )));
+                }
+            }
+        } else {
+            (file_name, &tokens[1..])
+        };
+
+        let resolved = which::which(interpreter_name).ok();
+
+        if let Some(interpreter_path) = resolved {
+            let mut command = Command::new(interpreter_path);
+            command.args(interpreter_args);
+            command.arg(hook_path);
+            return Ok(command);
+        }
+
+        return Err(Git2Error::GitHookError(format!(
+            "Cannot run hook {}: interpreter '{}' from shebang was not found on PATH",
+            hook_path.display(),
+            interpreter_name
+        )));
+    }
+
+    // No shebang: run through the POSIX shell.
+    windows_shell_command(hook_path)
+}
+
+#[cfg(not(windows))]
+fn git_hook_command(hook_path: &Path, has_shebang: bool) -> Result<Command, Git2Error> {
+    if has_shebang {
+        return Ok(Command::new(hook_path));
+    }
+
+    let mut command = Command::new("sh");
+    command.arg(hook_path);
+    Ok(command)
+}
+
+/// Extract the interpreter path from a shebang line (`#!...`).
+#[cfg(windows)]
+fn shebang_interpreter(first_line: &str) -> Option<String> {
+    first_line
+        .strip_prefix("#!")
+        .map(str::trim)
+        .filter(|rest| !rest.is_empty())
+        .map(str::to_owned)
+}
+
+/// Check whether the interpreter name is a POSIX shell.
+#[cfg(windows)]
+fn is_posix_shell(name: &str) -> bool {
+    matches!(name, "sh" | "bash" | "zsh" | "ksh" | "dash")
+}
+
+/// Build a command that runs `hook_path` through the POSIX shell shipped with Git.
+#[cfg(windows)]
+fn windows_shell_command(hook_path: &Path) -> Result<Command, Git2Error> {
+    if let Some(sh) = windows_shell() {
+        let mut command = Command::new(sh);
+        command.arg(hook_path);
+        return Ok(command);
+    }
+
+    Err(Git2Error::GitHookError(
+        "No POSIX shell found on Windows. Install Git for Windows or add sh.exe to PATH to run git hooks."
+            .to_string(),
+    ))
+}
+
+/// Path to a POSIX shell on Windows, resolved once and reused across hooks.
+#[cfg(windows)]
+static WINDOWS_SHELL: Lazy<Option<PathBuf>> = Lazy::new(windows_shell_resolve);
+
+/// Resolve the POSIX shell path on Windows: first `sh` on PATH, then the
+/// Git for Windows installation (`usr/bin/sh.exe` or `bin/sh.exe` next to `git`).
+#[cfg(windows)]
+fn windows_shell_resolve() -> Option<PathBuf> {
+    if let Ok(sh) = which::which("sh") {
+        return Some(sh);
+    }
+
+    let git = which::which("git").ok()?;
+    shell_from_git_path(&git)
+}
+
+/// Look for `sh.exe` in the Git for Windows installation containing `git_path`
+/// (the parent of the directory holding `git.exe`).
+#[cfg(windows)]
+fn shell_from_git_path(git_path: &Path) -> Option<PathBuf> {
+    let git_root = git_path.parent().and_then(Path::parent)?;
+    [
+        git_root.join("usr").join("bin").join("sh.exe"),
+        git_root.join("bin").join("sh.exe"),
+    ]
+    .into_iter()
+    .find(|path| path.exists())
+}
+
+#[cfg(windows)]
+fn windows_shell() -> Option<PathBuf> {
+    WINDOWS_SHELL.clone()
+}
+
 impl CocoGitto {
     pub fn get_at(path: PathBuf) -> Result<Self> {
         let repository = Repository::open(&path)?;
@@ -185,13 +329,10 @@ impl CocoGitto {
             let mut first_line = String::new();
             reader.read_line(&mut first_line)?;
 
-            let mut command = if first_line.starts_with("#!") {
-                Command::new(&hook_path)
-            } else {
-                let mut cmd = Command::new("sh");
-                cmd.arg(&hook_path);
-                cmd
-            };
+            #[cfg(windows)]
+            let mut command = git_hook_command(&hook_path, &first_line)?;
+            #[cfg(not(windows))]
+            let mut command = git_hook_command(&hook_path, first_line.starts_with("#!"))?;
 
             let status = command
                 .args(&args)
@@ -299,5 +440,91 @@ mod config_path_test {
         // Assert
         assert_that!(path).is_equal_to(PathBuf::from(DEFAULT_CONFIG_PATH));
         Ok(())
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_shell_test {
+    use std::fs;
+
+    use super::{shell_from_git_path, windows_shell};
+
+    #[test]
+    fn shell_from_git_path_finds_usr_bin_sh() {
+        // Arrange
+        let temp = tempfile::tempdir().expect("tempdir");
+        let git_root = temp.path();
+        let git_dir = git_root.join("cmd");
+        fs::create_dir_all(&git_dir).expect("git dir");
+        let git_exe = git_dir.join("git.exe");
+        fs::write(&git_exe, "").expect("git.exe");
+        let sh_dir = git_root.join("usr").join("bin");
+        fs::create_dir_all(&sh_dir).expect("sh dir");
+        let sh_exe = sh_dir.join("sh.exe");
+        fs::write(&sh_exe, "").expect("sh.exe");
+
+        // Act
+        let resolved = shell_from_git_path(&git_exe);
+
+        // Assert
+        assert_eq!(resolved, Some(sh_exe));
+    }
+
+    #[test]
+    fn shell_from_git_path_finds_bin_sh() {
+        // Arrange
+        let temp = tempfile::tempdir().expect("tempdir");
+        let git_root = temp.path();
+        let git_dir = git_root.join("cmd");
+        fs::create_dir_all(&git_dir).expect("git dir");
+        let git_exe = git_dir.join("git.exe");
+        fs::write(&git_exe, "").expect("git.exe");
+        let sh_dir = git_root.join("bin");
+        fs::create_dir_all(&sh_dir).expect("sh dir");
+        let sh_exe = sh_dir.join("sh.exe");
+        fs::write(&sh_exe, "").expect("sh.exe");
+
+        // Act
+        let resolved = shell_from_git_path(&git_exe);
+
+        // Assert
+        assert_eq!(resolved, Some(sh_exe));
+    }
+
+    #[test]
+    fn shell_from_git_path_returns_none_when_no_sh() {
+        // Arrange
+        let temp = tempfile::tempdir().expect("tempdir");
+        let git_root = temp.path();
+        let git_dir = git_root.join("cmd");
+        fs::create_dir_all(&git_dir).expect("git dir");
+        let git_exe = git_dir.join("git.exe");
+        fs::write(&git_exe, "").expect("git.exe");
+
+        // Act
+        let resolved = shell_from_git_path(&git_exe);
+
+        // Assert
+        assert_eq!(resolved, None);
+    }
+
+    #[test]
+    fn windows_shell_is_resolved_from_git() {
+        // Arrange
+        let sh = windows_shell();
+
+        // Act
+        let sh = sh.expect("sh should be resolvable on Windows via Git for Windows");
+
+        // Assert
+        assert!(
+            sh.is_file(),
+            "resolved shell should exist on disk: {}",
+            sh.display()
+        );
+        assert_eq!(
+            sh.file_name().and_then(|name| name.to_str()),
+            Some("sh.exe")
+        );
     }
 }

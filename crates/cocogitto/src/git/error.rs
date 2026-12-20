@@ -26,6 +26,7 @@ pub enum Git2Error {
     CommitterNotFound,
     TagError(TagError),
     GitHookNonZeroExit(i32),
+    GitHookError(String),
     InvalidCommitRangePattern(String),
     SshProgramError(String),
     SshError(String),
@@ -140,6 +141,9 @@ impl Display for Git2Error {
             Git2Error::GitHookNonZeroExit(status) => {
                 writeln!(f, "commit hook failed with exit code {status}")
             }
+            Git2Error::GitHookError(_) => {
+                writeln!(f, "commit hook could not be executed")
+            }
             Git2Error::InvalidCommitRangePattern(pattern) => {
                 writeln!(f, "invalid commit range pattern: `{pattern}`")
             }
@@ -169,7 +173,8 @@ impl Display for Git2Error {
             | Git2Error::CommitNotFound(err) => writeln!(f, "\ncause: {err}"),
             Git2Error::GpgError(err)
             | Git2Error::SshProgramError(err)
-            | Git2Error::SshError(err) => writeln!(f, "\ncause: {err}"),
+            | Git2Error::SshError(err)
+            | Git2Error::GitHookError(err) => writeln!(f, "\ncause: {err}"),
             Git2Error::TagError(err) => writeln!(f, "\ncause: {err}"),
             Git2Error::IOError(err) => writeln!(f, "\ncause: {err}"),
             _ => fmt::Result::Ok(()),
