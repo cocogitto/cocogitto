@@ -197,7 +197,7 @@ fn disable_changelog_flag_disables_changelog_generation() -> Result<()> {
 #[sealed_test]
 fn disable_changelog_flag_disables_changelog_generation_for_monorepos() -> Result<()> {
     // Arrange
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     // Act
     Command::new(assert_cmd::cargo_bin!("cog"))
@@ -218,7 +218,7 @@ fn disable_changelog_flag_disables_changelog_generation_for_monorepos() -> Resul
 #[sealed_test]
 fn disable_changelog_flag_disables_changelog_generation_for_packages() -> Result<()> {
     // Arrange
-    init_monorepo(&mut Settings::default())?;
+    init_monorepo("")?;
 
     // Act
     Command::new(assert_cmd::cargo_bin!("cog"))
