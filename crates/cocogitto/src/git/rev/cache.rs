@@ -1,9 +1,10 @@
 use git2::Oid;
 
-use crate::git::error::{Git2Error, TagError};
+use cocogitto_core::{Tag, TagError};
+
+use crate::git::error::Git2Error;
 use crate::git::oid::CommitInfo;
 use crate::git::repository::Repository;
-use crate::git::tag::Tag;
 use std::collections::HashMap;
 use std::sync::MutexGuard;
 

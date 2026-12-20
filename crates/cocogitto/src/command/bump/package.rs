@@ -2,9 +2,10 @@ use crate::command::bump::{HookRunOptions, PackageBumpOptions};
 use crate::conventional::changelog::context::PackageContext;
 use crate::conventional::changelog::template::ChangelogSettings;
 use crate::conventional::changelog::ReleaseType;
-use crate::git::tag::Tag;
-use crate::hook::HookVersion;
-use crate::{CocoGitto, SETTINGS};
+use cocogitto_core::{Tag, SETTINGS};
+use cocogitto_hooks::HookVersion;
+
+use crate::CocoGitto;
 use anyhow::Result;
 use colored::*;
 use log::info;

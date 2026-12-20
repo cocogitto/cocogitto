@@ -1,6 +1,8 @@
 use crate::conventional::commit::NOT_COMMITTED;
-use crate::git::error::{Git2Error, TagError};
-use crate::{COMMITS_METADATA, SETTINGS};
+use cocogitto_core::{TagError, SETTINGS};
+
+use crate::git::error::Git2Error;
+use crate::COMMITS_METADATA;
 use cocogitto_settings::DescriptionCase;
 use colored::Colorize;
 use conventional_commit_parser::error::{ParseError, ParseErrorKind};

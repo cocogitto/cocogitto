@@ -6,7 +6,7 @@ use crate::git::repository::Repository;
 use crate::git::rev::filters::PackagePathFilter;
 use crate::git::rev::revspec::RevSpecPattern2;
 use crate::git::rev::CommitIter;
-use crate::SETTINGS;
+use cocogitto_core::SETTINGS;
 
 impl Repository {
     /// Return a commit range for the given package from a [`RevspecPattern2`]
@@ -163,8 +163,9 @@ mod test {
     use crate::git::repository::Repository;
     use crate::git::rev::revspec::RevSpecPattern2;
     use crate::git::rev::CommitIter;
-    use crate::git::tag::{Tag, TagLookUpOptions};
+    use crate::git::tag::TagLookUpOptions;
     use crate::test_helpers::{commit, git_init_no_gpg, git_tag, mkdir};
+    use cocogitto_core::Tag;
     use cocogitto_settings::{MonoRepoPackage, MonorepoConfig, Settings};
 
     const COCOGITTO_REPOSITORY: &str = env!("CARGO_MANIFEST_DIR");

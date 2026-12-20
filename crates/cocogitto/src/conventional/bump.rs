@@ -2,11 +2,12 @@ use git2::Commit as Git2Commit;
 use once_cell::sync::Lazy;
 use semver::{BuildMetadata, Prerelease, Version};
 
+use cocogitto_core::{Increment, Tag, SETTINGS};
+
 use crate::conventional::error::BumpError;
-use crate::conventional::version::Increment;
 use crate::git::rev::revspec::RevSpecPattern2;
 use crate::git::tag::TagLookUpOptions;
-use crate::{Commit, IncrementCommand, Repository, Tag, SETTINGS};
+use crate::{Commit, IncrementCommand, Repository};
 
 static FILTER_MERGE_COMMITS: Lazy<fn(&&git2::Commit) -> bool> = Lazy::new(|| {
     |commit| {
@@ -56,6 +57,38 @@ pub(crate) trait Bump {
     fn auto_package_bump(&self, repository: &Repository, package: &str) -> Result<Self, BumpError>
     where
         Self: Sized;
+
+    fn bump(&self, increment: IncrementCommand, repository: &Repository) -> Result<Self, BumpError>
+    where
+        Self: Sized;
+
+    fn reset_metadata(self) -> Self
+    where
+        Self: Sized;
+
+    fn get_version_from_commit_history(&self, repository: &Repository) -> Result<Self, BumpError>
+    where
+        Self: Sized;
+
+    fn get_package_version_from_commit_history(
+        &self,
+        package: &str,
+        repository: &Repository,
+    ) -> Result<Self, BumpError>
+    where
+        Self: Sized;
+
+    fn get_monorepo_global_version_from_commit_history(
+        &self,
+        repository: &Repository,
+    ) -> Result<Self, BumpError>
+    where
+        Self: Sized;
+
+    fn version_increment_from_commit_history(
+        &self,
+        commits: &[Commit],
+    ) -> Result<Increment, BumpError>;
 }
 
 impl Bump for Tag {
@@ -124,10 +157,8 @@ impl Bump for Tag {
     {
         self.get_package_version_from_commit_history(package, repository)
     }
-}
 
-impl Tag {
-    pub(crate) fn bump(
+    fn bump(
         &self,
         increment: IncrementCommand,
         repository: &Repository,
@@ -259,7 +290,7 @@ impl Tag {
         })
     }
 
-    pub fn version_increment_from_commit_history(
+    fn version_increment_from_commit_history(
         &self,
         commits: &[Commit],
     ) -> Result<Increment, BumpError> {
@@ -305,10 +336,10 @@ mod test {
     use crate::conventional::bump::Bump;
     use crate::conventional::commit::Commit;
     use crate::conventional::error::BumpError;
-    use crate::conventional::version::{Increment, IncrementCommand};
+    use crate::conventional::version::IncrementCommand;
     use crate::git::repository::Repository;
-    use crate::git::tag::Tag;
     use crate::test_helpers::{git_init_no_gpg, git_tag};
+    use cocogitto_core::{Increment, Tag};
     use cocogitto_settings::CommitConfig;
     use cocogitto_settings::{MonoRepoPackage, MonorepoConfig, Settings};
 

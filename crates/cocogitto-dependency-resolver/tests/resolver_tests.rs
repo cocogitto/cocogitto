@@ -15,6 +15,8 @@ fn cocogitto_workspace() -> anyhow::Result<()> {
         "cocogitto-test-helpers",
         "cocogitto-settings",
         "cocogitto-dependency-resolver",
+        "cocogitto-core",
+        "cocogitto-hooks",
         "cocogitto",
     ]);
 

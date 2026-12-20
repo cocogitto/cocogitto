@@ -1,6 +1,7 @@
 use crate::git::hook::install_git_hook;
-use crate::{CocoGitto, SETTINGS};
+use crate::CocoGitto;
 use anyhow::{anyhow, Result};
+use cocogitto_core::SETTINGS;
 use cocogitto_settings::GitHookType;
 
 impl CocoGitto {

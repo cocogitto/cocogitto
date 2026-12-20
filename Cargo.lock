@@ -350,7 +350,9 @@ dependencies = [
  "clap_complete_nushell",
  "clap_mangen",
  "cmd_lib",
+ "cocogitto-core",
  "cocogitto-dependency-resolver",
+ "cocogitto-hooks",
  "cocogitto-settings",
  "cocogitto-test-helpers",
  "cog_schemars",
@@ -364,7 +366,6 @@ dependencies = [
  "log",
  "once_cell",
  "pest",
- "pest_derive",
  "predicates",
  "pretty_assertions",
  "sealed_test",
@@ -381,6 +382,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cocogitto-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cocogitto-settings",
+ "cocogitto-test-helpers",
+ "git2",
+ "log",
+ "once_cell",
+ "sealed_test",
+ "semver",
+ "serde",
+ "serde_json",
+ "speculoos",
+ "toml",
+]
+
+[[package]]
 name = "cocogitto-dependency-resolver"
 version = "0.1.0"
 dependencies = [
@@ -391,6 +410,23 @@ dependencies = [
  "serde-xml-rs",
  "serde_json",
  "speculoos",
+]
+
+[[package]]
+name = "cocogitto-hooks"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cmd_lib",
+ "cocogitto-core",
+ "cocogitto-settings",
+ "cocogitto-test-helpers",
+ "pest",
+ "pest_derive",
+ "sealed_test",
+ "semver",
+ "speculoos",
+ "toml",
 ]
 
 [[package]]

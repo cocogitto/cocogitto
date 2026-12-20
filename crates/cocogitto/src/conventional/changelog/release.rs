@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::conventional::commit::Commit;
 use crate::git::oid::ReleaseVersion;
 use crate::git::rev::CommitIter;
-use crate::SETTINGS;
+use cocogitto_core::SETTINGS;
 use colored::Colorize;
 
 use crate::conventional::changelog::error::ChangelogError;

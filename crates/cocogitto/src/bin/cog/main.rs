@@ -13,7 +13,8 @@ use cocogitto::conventional::version::{IncrementCommand, PreCommand};
 
 use cocogitto::log::filter::{CommitFilter, CommitFilters};
 use cocogitto::log::output::Output;
-use cocogitto::{check_settings, CocoGitto, CommitHook, SETTINGS};
+use cocogitto::{check_settings, CocoGitto, CommitHook};
+use cocogitto_core::SETTINGS;
 use cocogitto_settings::{set_config_path, GitHookType};
 
 use crate::commit::prepare_edit_message;

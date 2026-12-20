@@ -1,7 +1,7 @@
 use crate::conventional::changelog::context::{RemoteContext, ToContext};
 use crate::conventional::changelog::error::ChangelogError;
 use crate::conventional::changelog::release::Release;
-use crate::SETTINGS;
+use cocogitto_core::SETTINGS;
 use cocogitto_settings::Settings;
 
 use super::filters;

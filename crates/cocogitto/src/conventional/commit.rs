@@ -2,8 +2,9 @@ use std::cmp::Ordering;
 use std::fmt::{self, Formatter};
 
 pub use crate::conventional::error::ConventionalCommitError;
-use crate::{COMMITS_METADATA, SETTINGS};
+use crate::COMMITS_METADATA;
 use chrono::{DateTime, NaiveDateTime, Utc};
+use cocogitto_core::SETTINGS;
 use colored::*;
 use conventional_commit_parser::commit::ConventionalCommit;
 use git2::Commit as Git2Commit;

@@ -2,17 +2,7 @@ use serde::ser::SerializeStruct;
 use serde::{Serialize, Serializer};
 
 use crate::conventional::changelog::release::{ChangelogCommit, ChangelogFooter};
-use crate::git::tag::Tag;
 use crate::COMMITS_METADATA;
-
-impl Serialize for Tag {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&self.to_string())
-    }
-}
 
 impl Serialize for ChangelogCommit {
     fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
@@ -63,24 +53,10 @@ impl Serialize for ChangelogCommit {
 mod test {
     use chrono::Utc;
     use conventional_commit_parser::commit::{CommitType, ConventionalCommit, Footer};
-    use git2::Oid;
     use speculoos::prelude::*;
 
     use crate::conventional::changelog::release::ChangelogCommit;
     use crate::conventional::commit::Commit;
-    use crate::git::tag::Tag;
-
-    #[test]
-    fn should_serialize_tag() {
-        let oid = Oid::from_str("1234567890").unwrap();
-        let tag = Tag::from_str("1.0.0", Some(oid)).unwrap();
-
-        let result = serde_json::to_string(&tag);
-
-        assert_that!(result)
-            .is_ok()
-            .is_equal_to("\"1.0.0\"".to_string())
-    }
 
     #[test]
     fn should_serialize_commit() {

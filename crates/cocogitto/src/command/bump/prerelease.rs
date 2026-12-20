@@ -1,7 +1,7 @@
 use anyhow::{ensure, Result};
 use semver::Version;
 
-use crate::git::tag::Tag;
+use cocogitto_core::Tag;
 
 /// Increments a pre-release version based on a pattern.
 ///
@@ -87,7 +87,8 @@ fn core_version(version: &Version) -> Version {
 mod test {
     use anyhow::Result;
 
-    use crate::{command::bump::increment_prerelease, git::tag::Tag};
+    use crate::command::bump::increment_prerelease;
+    use cocogitto_core::Tag;
 
     #[test]
     fn increment_prerelease_invalid_empty() -> Result<()> {
