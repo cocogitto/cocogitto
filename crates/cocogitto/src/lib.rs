@@ -1,6 +1,8 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufRead};
+#[cfg(windows)]
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
