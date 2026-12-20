@@ -149,7 +149,7 @@ fn git_hook_command(hook_path: &Path, first_line: &str) -> Result<Command, Git2E
 }
 
 #[cfg(not(windows))]
-fn git_hook_command(hook_path: &Path, has_shebang: bool) -> Result<Command, Git2Error> {
+fn git_hook_command(hook_path: &std::path::Path, has_shebang: bool) -> Result<Command, Git2Error> {
     if has_shebang {
         return Ok(Command::new(hook_path));
     }
