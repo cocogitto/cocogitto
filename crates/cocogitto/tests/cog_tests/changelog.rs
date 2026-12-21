@@ -1160,3 +1160,58 @@ fn monorepo_changelog_default_template() -> Result<()> {
 
     Ok(())
 }
+
+#[sealed_test]
+fn changelog_compare_link_starts_at_previous_tag() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        tag_prefix = "v"
+        [changelog]
+        template = "remote"
+        remote = "github.com"
+        owner = "example"
+        repository = "demo"
+    "#
+    );
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: configure cog")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.1.0"])
+        .assert()
+        .success();
+    git_commit("feat: second feature")?;
+    git_commit("fix: a fix")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.2.0"])
+        .assert()
+        .success();
+
+    // Assert
+    let changelog = fs::read_to_string("CHANGELOG.md")?;
+    let bumped = changelog
+        .lines()
+        .find(|line| line.starts_with("## [v0.2.0]"));
+    assert!(
+        bumped.is_some_and(|line| line.contains("compare/v0.1.0..v0.2.0")),
+        "{bumped:?}"
+    );
+
+    let at_tag = Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["changelog", "--at", "v0.2.0"])
+        .assert()
+        .success();
+    let at_tag = String::from_utf8_lossy(&at_tag.get_output().stdout);
+    let at_tag = at_tag.lines().find(|line| line.starts_with("## [v0.2.0]"));
+    assert!(
+        at_tag.is_some_and(|line| line.contains("compare/v0.1.0..v0.2.0")),
+        "{at_tag:?}"
+    );
+
+    Ok(())
+}

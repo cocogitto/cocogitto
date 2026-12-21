@@ -24,6 +24,8 @@ fn build_release_impl(
     commits: CommitIter<'_>,
     package: Option<&str>,
 ) -> Result<Release, ChangelogError> {
+    // The commit the range starts after, excluded from `commits` by the revwalk
+    let start = commits.from().map(|start| start.into_version(package));
     let mut releases = vec![];
     let mut commit_iter = commits.into_iter().rev().peekable();
 
@@ -51,6 +53,7 @@ fn build_release_impl(
             from: current
                 .as_ref()
                 .map(|current: &Release| current.version.clone())
+                .or_else(|| start.clone())
                 .unwrap_or(release.last().unwrap().0.clone()),
             date: chrono::DateTime::from_timestamp(release.first().unwrap().1.time().seconds(), 0)
                 .map(|dt| dt.naive_utc())
