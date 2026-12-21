@@ -15,7 +15,8 @@ impl Repository {
         pattern: RevSpecPattern2,
         package: &str,
     ) -> Result<CommitIter<'_>, Git2Error> {
-        let mut commit_range = self.revwalk(pattern)?;
+        let commit_range = self.revwalk(pattern)?;
+        let start = commit_range.from();
         let mut commits = vec![];
         let package = SETTINGS
             .monorepo
@@ -60,7 +61,7 @@ impl Repository {
             }
         }
 
-        commit_range = CommitIter(commits);
+        let commit_range = CommitIter::new(commits, start);
         Ok(commit_range)
     }
 
@@ -68,7 +69,8 @@ impl Repository {
         &self,
         pattern: RevSpecPattern2,
     ) -> Result<CommitIter<'_>, Git2Error> {
-        let mut commit_range = self.revwalk(pattern)?;
+        let commit_range = self.revwalk(pattern)?;
+        let start = commit_range.from();
         let mut commits = vec![];
         let package_paths: Vec<_> = SETTINGS
             .monorepo
@@ -115,7 +117,7 @@ impl Repository {
             }
         }
 
-        commit_range = CommitIter(commits);
+        let commit_range = CommitIter::new(commits, start);
         Ok(commit_range)
     }
 
@@ -141,7 +143,9 @@ impl Repository {
             commits.push((info, commit));
         }
 
-        Ok(CommitIter(commits))
+        let from = spec.from.map(|oid| cache.get_info(oid));
+
+        Ok(CommitIter::new(commits, from))
     }
 }
 
