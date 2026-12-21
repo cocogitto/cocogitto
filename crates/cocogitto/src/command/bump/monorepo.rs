@@ -483,9 +483,9 @@ impl CocoGitto {
                     packages
                         .sort_by_key(|pkg| order_map.get(pkg.0.as_str()).unwrap_or(&usize::MAX));
                 }
+            } else {
+                packages.sort_by_key(|pkg| pkg.1.bump_order);
             }
-        } else {
-            packages.sort_by_key(|pkg| pkg.1.bump_order);
         }
 
         for (package_name, package) in packages {
