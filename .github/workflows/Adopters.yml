@@ -1,0 +1,23 @@
+name: Adopters
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ADOPTERS.md"
+      - ".github/scripts/check_adopters.py"
+      - ".github/workflows/Adopters.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check ADOPTERS.md structure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check table structure and link format
+        run: python3 .github/scripts/check_adopters.py ADOPTERS.md

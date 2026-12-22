@@ -292,6 +292,10 @@ See [Github integration -> GitHub-bot](https://docs.cocogitto.io/ci_cd/#github-b
 - [commitlint](https://github.com/conventional-changelog/commitlint)
 - [cargo-smart-release](https://github.com/byron/gitoxide/tree/a1c68da4b0fa080a383cbbfa50fd54e8bb45330c/cargo-smart-release)
 
+## Adopters
+
+Using Cocogitto in your organization? See the [list of adopters](ADOPTERS.md) and add yours.
+
 ## Contributing
 
 Found a bug, have a suggestion for a new feature? Please read the [contribution guideline](CONTRIBUTING.md) and [submit an issue](https://github.com/cocogitto/cocogitto/issues/new/choose).
