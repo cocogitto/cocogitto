@@ -79,10 +79,10 @@ Example installing completions:
 
 ```sh
 # Bash
-cog generate-completions bash > ~/.local/share/bash-completion/completions/cog.bash-completion
+cog generate-completions bash > ~/.local/share/bash-completion/completions/cog
 
 # Bash (macOS/Homebrew)
-cog generate-completions bash > $(brew --prefix)/etc/bash_completion.d/cog.bash-completion
+cog generate-completions bash > "$(brew --prefix)/etc/bash_completion.d/cog"
 
 # Fish
 mkdir -p ~/.config/fish/completions
