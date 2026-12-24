@@ -1,6 +1,7 @@
 use crate::resolvers::DependencyResolver;
 use serde::Deserialize;
 use std::fs::File;
+use std::io;
 use std::path::Path;
 
 pub(crate) struct MavenResolver;
@@ -37,7 +38,7 @@ struct Dependency {
 }
 
 impl DependencyResolver for MavenResolver {
-    fn get_dependencies(&self, path: &Path) -> Vec<(String, Vec<String>)> {
+    fn get_dependencies(&self, path: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
         let file = File::open(path).unwrap();
         let root: Project = serde_xml_rs::from_reader(file).unwrap();
         let mut root_path = path.to_path_buf();
@@ -59,6 +60,6 @@ impl DependencyResolver for MavenResolver {
                 .collect();
             dependencies.push((module.artifact_id, deps));
         }
-        dependencies
+        Ok(dependencies)
     }
 }

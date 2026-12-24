@@ -456,8 +456,7 @@ impl CocoGitto {
                     .filter(|path| path.exists());
 
                 if let Some(manifest_path) = manifest_path {
-                    let dependencies =
-                        resolver.topological_sort(manifest_path.to_str().unwrap_or(""));
+                    let dependencies = resolver.topological_sort(manifest_path)?;
 
                     let order_map: HashMap<&str, usize> = dependencies
                         .iter()

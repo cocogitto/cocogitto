@@ -2,6 +2,7 @@ use crate::resolvers::DependencyResolver;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::fs;
+use std::io;
 use std::path::Path;
 
 #[derive(Debug, Deserialize)]
@@ -21,32 +22,35 @@ fn default_name() -> String {
     "root".to_string()
 }
 
+fn parse_manifest(path: &Path, manifest: &str) -> io::Result<PackageJson> {
+    serde_json::from_str(manifest)
+        .map_err(|err| io::Error::other(format!("failed to parse {}: {err}", path.display())))
+}
+
 pub(crate) struct NpmResolver;
 
 impl DependencyResolver for NpmResolver {
-    fn get_dependencies(&self, path: &Path) -> Vec<(String, Vec<String>)> {
+    fn get_dependencies(&self, path: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
         let mut workspace = path.to_path_buf();
         workspace.pop();
-        let root = fs::read_to_string(path).unwrap();
-        let root: PackageJson = serde_json::from_str(&root).unwrap();
+        let root = fs::read_to_string(path)
+            .map_err(|err| io::Error::other(format!("failed to read {}: {err}", path.display())))?;
+        let root = parse_manifest(path, &root)?;
 
-        let packages_path: Vec<_> = root
+        let packages = root
             .workspaces
             .iter()
             .filter_map(|package| {
-                fs::read_to_string(workspace.join(package).join("package.json")).ok()
+                let path = workspace.join(package).join("package.json");
+                let manifest = fs::read_to_string(&path).ok()?;
+                Some(parse_manifest(&path, &manifest))
             })
-            .collect();
+            .collect::<io::Result<Vec<_>>>()?;
 
-        let packages_name = packages_path
-            .iter()
-            .filter_map(|manifest| serde_json::from_str::<PackageJson>(manifest).ok())
-            .map(|manifest| manifest.name)
-            .collect::<Vec<String>>();
+        let packages_name: Vec<String> = packages.iter().map(|p| p.name.clone()).collect();
 
         let mut dependencies = vec![];
-        for manifest in packages_path {
-            let package_data: PackageJson = serde_json::from_str(&manifest).unwrap();
+        for package_data in packages {
             let mut all_deps = Vec::new();
             all_deps.extend(
                 package_data
@@ -66,6 +70,6 @@ impl DependencyResolver for NpmResolver {
             dependencies.push((package_data.name, all_deps));
         }
 
-        dependencies
+        Ok(dependencies)
     }
 }
