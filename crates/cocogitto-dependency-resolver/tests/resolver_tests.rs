@@ -118,6 +118,55 @@ fn npm_yarn_workspaces_object() -> anyhow::Result<()> {
 }
 
 #[test]
+fn npm_glob_workspaces() -> anyhow::Result<()> {
+    // Arrange
+    let workspace = npm_fixture(
+        "glob",
+        &[
+            "packages/a",
+            "packages/b",
+            "packages/c",
+            "packages/docs",
+            "packages/excluded",
+            "packages/a/node_modules/dep",
+            "libs/nested/d",
+        ],
+    )?;
+    fs::write(
+        workspace.join("package.json"),
+        r#"{ "workspaces": ["./packages/*", "!packages/excluded", "libs/**"] }"#,
+    )?;
+    fs::write(
+        workspace.join("packages/a/package.json"),
+        r#"{ "name": "a", "dependencies": { "b": "*" } }"#,
+    )?;
+    fs::write(
+        workspace.join("packages/b/package.json"),
+        r#"{ "name": "b", "dependencies": { "c": "*" } }"#,
+    )?;
+    fs::write(
+        workspace.join("packages/c/package.json"),
+        r#"{ "name": "c", "devDependencies": { "d": "*" } }"#,
+    )?;
+    fs::write(
+        workspace.join("libs/nested/d/package.json"),
+        r#"{ "name": "d" }"#,
+    )?;
+    fs::write(workspace.join("packages/excluded/package.json"), "{ broken")?;
+    fs::write(
+        workspace.join("packages/a/node_modules/dep/package.json"),
+        "{ broken",
+    )?;
+
+    // Act
+    let dependencies = DepGraphResolver::Npm.topological_sort(workspace.join("package.json"))?;
+
+    // Assert
+    assert_that!(dependencies).is_equal_to(["d", "c", "b", "a"].map(String::from).to_vec());
+    Ok(())
+}
+
+#[test]
 fn npm_invalid_member_manifest_is_an_error() -> anyhow::Result<()> {
     // Arrange
     let workspace = npm_fixture("invalid_member", &["a"])?;

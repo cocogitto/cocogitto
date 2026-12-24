@@ -386,6 +386,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "cargo_metadata",
+ "globset",
  "petgraph",
  "serde",
  "serde-xml-rs",
