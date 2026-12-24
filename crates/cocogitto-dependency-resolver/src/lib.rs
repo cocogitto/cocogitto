@@ -5,7 +5,7 @@ use crate::resolvers::cargo::CargoResolver;
 use crate::resolvers::maven::MavenResolver;
 use crate::resolvers::npm::NpmResolver;
 use crate::resolvers::DependencyResolver;
-use petgraph::algo::toposort;
+use petgraph::algo::{tarjan_scc, toposort};
 use petgraph::graphmap::DiGraphMap;
 use std::io;
 use std::path::Path;
@@ -19,7 +19,8 @@ pub enum DepGraphResolver {
 }
 
 impl DepGraphResolver {
-    /// Sort packages so that each one comes after its dependencies.
+    /// Sort packages so that each one comes after its dependencies. The packages
+    /// of a dependency cycle are kept together, in no dependency order.
     ///
     /// # Errors
     ///
@@ -38,11 +39,12 @@ impl DepGraphResolver {
             }
         }
 
-        Ok(toposort(&graph, None)
-            .expect("Cycle detected! Dependencies must be acyclic.")
-            .into_iter()
-            .cloned()
-            .collect())
+        let sorted = toposort(&graph, None).unwrap_or_else(|_| {
+            // Components come out dependents first, so reverse them
+            tarjan_scc(&graph).into_iter().rev().flatten().collect()
+        });
+
+        Ok(sorted.into_iter().cloned().collect())
     }
 
     fn get_dependencies(&self, path: impl AsRef<Path>) -> io::Result<Vec<(String, Vec<String>)>> {

@@ -1,6 +1,6 @@
 use crate::resolvers::DependencyResolver;
 use serde::Deserialize;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -10,10 +10,10 @@ struct PackageJson {
     #[serde(default = "default_name")]
     name: String,
     #[serde(default)]
-    dependencies: HashMap<String, String>,
+    dependencies: BTreeMap<String, String>,
     #[serde(default)]
     #[serde(rename = "devDependencies")]
-    dev_dependencies: HashMap<String, String>,
+    dev_dependencies: BTreeMap<String, String>,
     #[serde(default)]
     workspaces: Vec<String>,
 }

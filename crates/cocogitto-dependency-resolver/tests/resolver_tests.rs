@@ -110,6 +110,30 @@ fn npm_invalid_member_manifest_is_an_error() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[test]
+fn npm_dependency_cycle_keeps_the_other_packages_ordered() -> anyhow::Result<()> {
+    // Arrange: a -> b <-> c -> d
+    let workspace = npm_fixture("cycle", &["a", "b", "c", "d"])?;
+    for (name, manifest) in [
+        ("a", r#"{ "name": "a", "dependencies": { "b": "*" } }"#),
+        ("b", r#"{ "name": "b", "dependencies": { "c": "*" } }"#),
+        (
+            "c",
+            r#"{ "name": "c", "dependencies": { "d": "*" }, "devDependencies": { "b": "*" } }"#,
+        ),
+        ("d", r#"{ "name": "d" }"#),
+    ] {
+        fs::write(workspace.join(name).join("package.json"), manifest)?;
+    }
+
+    // Act
+    let dependencies = DepGraphResolver::Npm.topological_sort(workspace.join("package.json"))?;
+
+    // Assert
+    assert_that!(dependencies).is_equal_to(["d", "c", "b", "a"].map(String::from).to_vec());
+    Ok(())
+}
+
 /// Create an empty directory per test, with a root manifest listing `members`
 fn npm_fixture(name: &str, members: &[&str]) -> anyhow::Result<PathBuf> {
     let workspace = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
