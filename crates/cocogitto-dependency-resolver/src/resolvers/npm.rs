@@ -14,8 +14,18 @@ struct PackageJson {
     #[serde(default)]
     #[serde(rename = "devDependencies")]
     dev_dependencies: BTreeMap<String, String>,
-    #[serde(default)]
-    workspaces: Vec<String>,
+    workspaces: Option<Workspaces>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Workspaces {
+    List(Vec<String>),
+    // Yarn also accepts `{ "packages": [..], "nohoist": [..] }`
+    Object {
+        #[serde(default)]
+        packages: Vec<String>,
+    },
 }
 
 fn default_name() -> String {
@@ -37,8 +47,12 @@ impl DependencyResolver for NpmResolver {
             .map_err(|err| io::Error::other(format!("failed to read {}: {err}", path.display())))?;
         let root = parse_manifest(path, &root)?;
 
-        let packages = root
-            .workspaces
+        let workspaces = match root.workspaces {
+            Some(Workspaces::List(packages) | Workspaces::Object { packages }) => packages,
+            None => Vec::new(),
+        };
+
+        let packages = workspaces
             .iter()
             .filter_map(|package| {
                 let path = workspace.join(package).join("package.json");

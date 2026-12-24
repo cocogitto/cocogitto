@@ -96,6 +96,28 @@ fn npm_workspace() -> anyhow::Result<()> {
 }
 
 #[test]
+fn npm_yarn_workspaces_object() -> anyhow::Result<()> {
+    // Arrange
+    let workspace = npm_fixture("yarn_object", &["a", "b"])?;
+    fs::write(
+        workspace.join("package.json"),
+        r#"{ "workspaces": { "packages": ["a", "b"], "nohoist": ["**/x"] } }"#,
+    )?;
+    fs::write(
+        workspace.join("a/package.json"),
+        r#"{ "name": "a", "dependencies": { "b": "*" } }"#,
+    )?;
+    fs::write(workspace.join("b/package.json"), r#"{ "name": "b" }"#)?;
+
+    // Act
+    let dependencies = DepGraphResolver::Npm.topological_sort(workspace.join("package.json"))?;
+
+    // Assert
+    assert_that!(dependencies).is_equal_to(vec!["b".to_string(), "a".to_string()]);
+    Ok(())
+}
+
+#[test]
 fn npm_invalid_member_manifest_is_an_error() -> anyhow::Result<()> {
     // Arrange
     let workspace = npm_fixture("invalid_member", &["a"])?;
