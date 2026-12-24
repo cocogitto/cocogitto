@@ -61,7 +61,7 @@ pub fn edit_message<P: AsRef<Path>>(
                     let separator = match footer.token_separator {
                         Separator::Colon => ": ",
                         Separator::Hash => " #",
-                        Separator::ColonWithNewLine => " \n",
+                        Separator::ColonWithNewLine => ":\n",
                     };
                     format!("{}{}{}", footer.token, separator, footer.content)
                 })

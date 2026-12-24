@@ -666,3 +666,29 @@ fn commit_with_malformed_scope_explains_expected_format() -> Result<()> {
         .stderr(predicates::str::contains("Caused by").not());
     Ok(())
 }
+
+#[sealed_test]
+#[cfg(unix)]
+fn commit_edit_keeps_footer_value_on_the_next_line() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    fs::write(
+        "message",
+        "feat: x\n\nbody\n\nBREAKING CHANGE:\nthe api is gone\n",
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["commit", "feat", "x", "--edit"])
+        .env("VISUAL", "cp message")
+        // Assert
+        .assert()
+        .success();
+
+    assert_eq!(
+        git_log_head_message()?.trim_end(),
+        "feat: x\n\nbody\n\nBREAKING CHANGE:\nthe api is gone"
+    );
+    Ok(())
+}

@@ -3,6 +3,8 @@ mod changelog;
 mod check;
 mod commit;
 mod config;
+#[cfg(unix)]
+mod edit;
 mod get_version;
 mod git_hooks;
 mod init;
