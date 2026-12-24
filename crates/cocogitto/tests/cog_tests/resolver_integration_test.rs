@@ -136,3 +136,43 @@ package-a-0.1.0
 
     Ok(())
 }
+
+#[sealed_test]
+fn npm_resolver_reads_package_json_beside_cargo_toml() -> anyhow::Result<()> {
+    // Arrange
+    git_init()?;
+    fs::create_dir_all("packages/a")?;
+    fs::create_dir_all("packages/b")?;
+    fs::write("Cargo.toml", "[workspace]\nmembers = []\n")?;
+    fs::write(
+        "package.json",
+        r#"{ "workspaces": ["packages/a", "packages/b"] }"#,
+    )?;
+    fs::write(
+        "packages/a/package.json",
+        r#"{ "name": "a", "dependencies": { "b": "*" } }"#,
+    )?;
+    fs::write("packages/b/package.json", r#"{ "name": "b" }"#)?;
+    fs::write(
+        "cog.toml",
+        r#"
+[monorepo]
+resolver = "Npm"
+
+[monorepo.packages]
+a = { path = "packages/a" }
+b = { path = "packages/b" }
+"#,
+    )?;
+    run_cmd!(git add .; git commit -q -m "feat: initial setup")?;
+
+    // Act
+    let output = Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--auto", "--dry-run"])
+        .output()?;
+
+    // Assert
+    assert_that!(String::from_utf8(output.stdout)?)
+        .is_equal_to("b-0.1.0\na-0.1.0\n0.1.0\n".to_string());
+    Ok(())
+}

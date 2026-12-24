@@ -443,32 +443,17 @@ impl CocoGitto {
 
                 let resolver_name = monorepo.resolver.as_deref().unwrap_or("Cargo");
 
-                let resolver = match resolver_name {
-                    "Cargo" => DepGraphResolver::Cargo,
-                    "Maven" => DepGraphResolver::Maven,
-                    "Npm" => DepGraphResolver::Npm,
-                    _ => DepGraphResolver::Cargo, // Default fallback
+                let (resolver, manifest) = match resolver_name {
+                    "Maven" => (DepGraphResolver::Maven, "pom.xml"),
+                    "Npm" => (DepGraphResolver::Npm, "package.json"),
+                    _ => (DepGraphResolver::Cargo, "Cargo.toml"), // Default fallback
                 };
 
-                let manifest_path = self.repository.get_repo_dir().and_then(|repo_path| {
-                    // Try common manifest files
-                    let cargo_toml = repo_path.join("Cargo.toml");
-                    if cargo_toml.exists() {
-                        return Some(cargo_toml);
-                    }
-
-                    let pom_xml = repo_path.join("pom.xml");
-                    if pom_xml.exists() {
-                        return Some(pom_xml);
-                    }
-
-                    let package_json = repo_path.join("package.json");
-                    if package_json.exists() {
-                        return Some(package_json);
-                    }
-
-                    None
-                });
+                let manifest_path = self
+                    .repository
+                    .get_repo_dir()
+                    .map(|repo_path| repo_path.join(manifest))
+                    .filter(|path| path.exists());
 
                 if let Some(manifest_path) = manifest_path {
                     let dependencies =
