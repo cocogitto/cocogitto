@@ -90,23 +90,24 @@ impl CocoGitto {
                             .stderr(Stdio::inherit())
                             .output()?;
 
-                        let new_message: String = std::fs::read_to_string(&file_path)?
+                        let new_message = std::fs::read_to_string(&file_path)?
                             .lines()
                             .filter(|line| !line.starts_with('#'))
-                            .filter(|line| !line.trim().is_empty())
-                            .collect();
+                            .collect::<Vec<_>>()
+                            .join("\n");
+                        let new_message = new_message.trim();
 
-                        rebase.commit(None, &original_commit.committer(), Some(&new_message))?;
+                        rebase.commit(None, &original_commit.committer(), Some(new_message))?;
                         let ignore_merge_commit = SETTINGS.ignore_merge_commits;
                         let ignore_fixup_commit = SETTINGS.ignore_fixup_commits;
                         match verify(
                             self.repository.get_author().ok(),
-                            &new_message,
+                            new_message,
                             ignore_merge_commit,
                             ignore_fixup_commit,
                         ) {
                             Ok(_) => {
-                                info!("Changed commit message to:\"{}\"", new_message.trim_end())
+                                info!("Changed commit message to:\"{}\"", new_message)
                             }
                             Err(err) => error!(
                                 "Error: {}\n\t{}",
