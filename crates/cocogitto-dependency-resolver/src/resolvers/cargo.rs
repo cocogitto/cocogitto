@@ -1,10 +1,11 @@
 use crate::resolvers::DependencyResolver;
+use std::io;
 use std::path::Path;
 
 pub(crate) struct CargoResolver;
 
 impl DependencyResolver for CargoResolver {
-    fn get_dependencies(&self, path: &Path) -> Vec<(String, Vec<String>)> {
+    fn get_dependencies(&self, path: &Path) -> io::Result<Vec<(String, Vec<String>)>> {
         let metadata = cargo_metadata::MetadataCommand::new()
             .manifest_path(path)
             .exec()
@@ -27,6 +28,6 @@ impl DependencyResolver for CargoResolver {
             deps.push((p.name.clone(), package_deps));
         }
 
-        deps
+        Ok(deps)
     }
 }

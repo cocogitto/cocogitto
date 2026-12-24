@@ -10,6 +10,7 @@ description = "Dependency resolver for Cocogitto"
 
 [dependencies]
 cargo_metadata.workspace = true
+globset.workspace = true
 petgraph.workspace = true
 serde.workspace = true
 serde_json.workspace = true
