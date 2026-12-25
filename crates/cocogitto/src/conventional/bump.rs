@@ -263,9 +263,17 @@ impl Tag {
         &self,
         commits: &[Commit],
     ) -> Result<Increment, BumpError> {
-        let is_major_bump = || self.version.major != 0 && commits.iter().any(Commit::is_major_bump);
+        let has_breaking_change = || commits.iter().any(Commit::is_major_bump);
 
-        let is_minor_bump = || commits.iter().any(Commit::is_minor_bump);
+        let is_major_bump = || self.version.major != 0 && has_breaking_change();
+
+        // Below 1.0.0 the major version is reserved for the transition to a stable API,
+        // so a breaking change bumps the minor version instead of being released as a
+        // patch or not released at all.
+        let is_minor_bump = || {
+            commits.iter().any(Commit::is_minor_bump)
+                || (self.version.major == 0 && has_breaking_change())
+        };
 
         let is_patch_bump = || commits.iter().any(Commit::is_patch_bump);
 
@@ -514,6 +522,51 @@ mod test {
 
         // Assert
         assert_that!(version).is_ok().is_equal_to(Increment::Minor);
+
+        Ok(())
+    }
+
+    #[test]
+    fn should_get_next_auto_version_breaking_bug_fix_on_initial_dev_version() -> Result<()> {
+        // Arrange
+        let breaking_change = Commit::commit_fixture(CommitType::BugFix, true);
+        let base_version = Tag::from_str("0.1.0", None)?;
+
+        // Act
+        let version = base_version.version_increment_from_commit_history(&[breaking_change]);
+
+        // Assert
+        assert_that!(version).is_ok().is_equal_to(Increment::Minor);
+
+        Ok(())
+    }
+
+    #[test]
+    fn should_get_next_auto_version_breaking_refactor_on_initial_dev_version() -> Result<()> {
+        // Arrange
+        let breaking_change = Commit::commit_fixture(CommitType::Refactor, true);
+        let base_version = Tag::from_str("0.1.0", None)?;
+
+        // Act
+        let version = base_version.version_increment_from_commit_history(&[breaking_change]);
+
+        // Assert
+        assert_that!(version).is_ok().is_equal_to(Increment::Minor);
+
+        Ok(())
+    }
+
+    #[test]
+    fn should_get_next_auto_version_breaking_bug_fix_on_stable_version() -> Result<()> {
+        // Arrange
+        let breaking_change = Commit::commit_fixture(CommitType::BugFix, true);
+        let base_version = Tag::from_str("1.0.0", None)?;
+
+        // Act
+        let version = base_version.version_increment_from_commit_history(&[breaking_change]);
+
+        // Assert
+        assert_that!(version).is_ok().is_equal_to(Increment::Major);
 
         Ok(())
     }

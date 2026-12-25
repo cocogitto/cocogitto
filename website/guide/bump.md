@@ -123,6 +123,7 @@ cog bump --major --pre "beta.*" --build "foo.bar"
 
 **Note:** `cog bump --auto` treats `0.y.z` versions specially,
 i.e. it will never do an auto bump to the `1.0.0` version, even if there are breaking changes.
+Below `1.0.0`, a breaking change bumps the minor version, whether it is a `feat!`, a `fix!` or any other commit type.
 That way, you can keep adding features in the development stage and decide yourself, when your API is stable.
 
 #### Dry run
