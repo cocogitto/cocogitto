@@ -47,7 +47,7 @@ config. Once packages are defined, `cog` will automatically scan your packages d
 A real life example from [oknozor/gill](https://github.com/oknozor/gill/blob/main/cog.toml).
 
 ```toml
-[packages]
+[monorepo.packages]
 gill-app = { path = "crates/gill-app" }
 gill-authorize-derive = { path = "crates/gill-authorize-derive", public_api = false }
 gill-db = { path = "crates/gill-db", public_api = false }
@@ -72,7 +72,7 @@ When creating tags for multiple packages in a monorepo, you can control the orde
 **Example:**
 
 ```toml
-[packages]
+[monorepo.packages]
 package-a = { path = "packages/a", bump_order = 1 } # Will be bumped first
 package-b = { path = "packages/b", bump_order = 2 } # Will be bumped second
 package-c = { path = "packages/c" } # No explicit order specified
@@ -97,7 +97,7 @@ pre_package_bump_hooks = [
     "cargo set-version {{version}}"
 ]
 
-[packages]
+[monorepo.packages]
 rust-package-one = { path = "packages/rust-one" }
 rust-package-two = { path = "packages/rust-two" }
 ## We have a java project in the mono-repository so we override the default pre-hook
