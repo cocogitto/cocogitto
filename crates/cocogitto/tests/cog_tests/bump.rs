@@ -120,6 +120,50 @@ fn auto_bump_with_prefix() -> Result<()> {
 }
 
 #[sealed_test]
+fn auto_bump_minor_for_breaking_bug_fix_before_one_point_zero() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("tag_prefix = \"v\"", "cog.toml")?;
+    git_commit("feat: first")?;
+    git_tag("v0.1.0")?;
+    git_commit("fix!: drop the old flag")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("bump")
+        .arg("--auto")
+        .assert()
+        .success();
+
+    // Assert
+    assert_tag_exists("v0.1.0")?;
+    assert_tag_exists("v0.2.0")?;
+    Ok(())
+}
+
+#[sealed_test]
+fn auto_bump_minor_for_breaking_refactor_before_one_point_zero() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("tag_prefix = \"v\"", "cog.toml")?;
+    git_commit("feat: first")?;
+    git_tag("v0.1.0")?;
+    git_commit("refactor!: rename the public module")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("bump")
+        .arg("--auto")
+        .assert()
+        .success();
+
+    // Assert
+    assert_tag_exists("v0.1.0")?;
+    assert_tag_exists("v0.2.0")?;
+    Ok(())
+}
+
+#[sealed_test]
 fn disable_changelog_disables_changelog_generation() -> Result<()> {
     git_init()?;
     git_add("disable_changelog = true", "cog.toml")?;
