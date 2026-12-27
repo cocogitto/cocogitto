@@ -32,7 +32,7 @@ impl CommitInfo {
 impl From<Tag> for CommitInfo {
     fn from(value: Tag) -> Self {
         Self {
-            oid: value.oid.unwrap_or(Oid::zero()),
+            oid: value.oid.unwrap_or(Oid::ZERO_SHA1),
             tags: vec![value],
         }
     }
@@ -70,7 +70,7 @@ impl ReleaseVersion {
 impl From<Tag> for ReleaseVersion {
     fn from(value: Tag) -> Self {
         Self {
-            id: value.oid.unwrap_or(Oid::zero()),
+            id: value.oid.unwrap_or(Oid::ZERO_SHA1),
             tag: Some(value),
         }
     }

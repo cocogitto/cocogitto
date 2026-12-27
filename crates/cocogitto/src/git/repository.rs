@@ -129,7 +129,7 @@ impl Repository {
         self.0
             .head()
             .ok()
-            .and_then(|head| head.shorthand().map(|shorthand| shorthand.to_string()))
+            .and_then(|head| head.shorthand().ok().map(|shorthand| shorthand.to_string()))
     }
 
     pub(crate) fn get_author(&self) -> Result<String, Git2Error> {
@@ -137,7 +137,7 @@ impl Repository {
             .signature()?
             .name()
             .map(|name| name.to_string())
-            .ok_or(Git2Error::CommitterNotFound)
+            .map_err(|_| Git2Error::CommitterNotFound)
     }
 
     pub(crate) fn tree_to_treeish(

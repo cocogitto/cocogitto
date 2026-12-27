@@ -372,7 +372,7 @@ mod test {
         asserting!("package with changes have some commits")
             .that(&commit_range_package.0)
             .mapped_contains(
-                |(_, commit)| commit.message(),
+                |(_, commit)| commit.message().ok(),
                 &Some("feat: commit to non-ignored path\n"),
             );
 
@@ -415,7 +415,7 @@ mod test {
         asserting!("package with shared changes should have some commits for HEAD~1 revspec")
             .that(&commit_range_package.0)
             .mapped_contains(
-                |(_, commit)| commit.message(),
+                |(_, commit)| commit.message().ok(),
                 &Some("feat: commit to extra included path\n"),
             );
 
@@ -442,7 +442,7 @@ mod test {
         )
         .that(&commit_range_package.0)
         .mapped_contains(
-            |(_, commit)| commit.message(),
+            |(_, commit)| commit.message().ok(),
             &Some("feat: commit to extra included file\n"),
         );
 
@@ -645,7 +645,7 @@ mod test {
             .0
             .tag_names(None)?
             .iter()
-            .filter_map(|tag| tag)
+            .filter_map(Result::ok)
             .filter(|tag| tag.starts_with(|c: char| c.is_ascii_digit()))
             .count();
         let head = repo.get_head_commit_oid()?;

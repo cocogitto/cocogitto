@@ -57,7 +57,7 @@ fn build_release_impl(
                 .unwrap_or_else(|| Utc::now().naive_utc()),
             commits: release
                 .iter()
-                .filter(|(_commit, commit)| commit.message().is_some())
+                .filter(|(_commit, commit)| commit.message().is_ok())
                 .filter(|(_commit, commit)| {
                     if SETTINGS.ignore_merge_commits {
                         !commit.message().unwrap().starts_with("Merge")
