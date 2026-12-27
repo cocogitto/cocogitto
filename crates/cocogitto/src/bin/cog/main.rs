@@ -705,10 +705,11 @@ fn main() -> Result<()> {
             let filters = CommitFilters(filters);
 
             let content = cocogitto.get_log(filters)?;
-            output
-                .handle()?
-                .write_all(content.as_bytes())
-                .context("failed to write log into the pager")?;
+            match output.handle()?.write_all(content.as_bytes()) {
+                // The pager was closed before reading the whole log (e.g. by pressing `q`)
+                Err(err) if err.kind() == io::ErrorKind::BrokenPipe => {}
+                result => result.context("failed to write log into the pager")?,
+            }
         }
         Command::Changelog {
             pattern,
