@@ -45,3 +45,25 @@ fn log_probes_the_configured_less_instead_of_the_one_on_path() -> Result<()> {
     assert_eq!(fs::read_to_string("pager-args")?, "--version\n-R\n");
     Ok(())
 }
+
+#[sealed_test]
+fn log_ignores_broken_pipe_when_the_pager_exits_early() -> Result<()> {
+    // Arrange
+    git_init()?;
+    // Enough output to fill the pipe buffer, so writing fails once the pager is gone
+    let summary = "a".repeat(16 * 1024);
+    for _ in 0..10 {
+        git_commit(&format!("feat: {summary}"))?;
+    }
+
+    // Act
+    let result = Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("log")
+        // A pager that exits without reading its input, like quitting `less` with `q`
+        .env("PAGER", "git --version")
+        .assert();
+
+    // Assert
+    result.success();
+    Ok(())
+}
