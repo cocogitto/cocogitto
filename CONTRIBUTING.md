@@ -43,10 +43,10 @@ In addition, our CI pipeline uses the following formatter and linter:
 
 ### Error handling
 * `unwrap()` usage should be avoided, if needed use `expect("why")` instead.
-* For convenience, errors in the [cog](src/bin/cog.rs) CLI and the public API are wrapped with the
+* For convenience, errors in the [cog](crates/cocogitto/src/bin/cog/main.rs) CLI and the public API are wrapped with the
   [`anyhow!`](https://docs.rs/anyhow/latest/anyhow/macro.anyhow.html) macro.
   On the other hand, in order to be predictable, every error in the private part of the crate should be defined
-  in the corresponding `error.rs` file. For instance, git2 errors are defined under [src/git/error.rs](src/git/error.rs).
+  in the corresponding `error.rs` file. For instance, git2 errors are defined under [src/git/error.rs](crates/cocogitto/src/git/error.rs).
 
 ### Testing
 
@@ -63,12 +63,12 @@ This kind of tests must use the [`#[sealed_test]`](https://crates.io/crates/seal
 macro in place off the `#[test]` macro. [sealed_test](https://crates.io/crates/sealed_test) allow to run a test
 within a dedicated environment (a temporary working directory, and its own environment variables).
 
-If writing an integration test you can set up a git repository with the [tests/helpers.rs](tests/helpers.rs).
+If writing an integration test you can set up a git repository with the [cocogitto-test-helpers](crates/cocogitto-test-helpers/src/lib.rs) crate.
 If you need to run some additional shell command or are not writing an integration test use the `run_cmd!`/`run_fun!` macros.
 
 **Unit test:**
 
-Cocogitto tests are organized as described in [The Rust Programing Language book](https://doc.rust-lang.org/stable/book/ch11-03-test-organization.html).
+Cocogitto tests are organized as described in [The Rust Programming Language book](https://doc.rust-lang.org/stable/book/ch11-03-test-organization.html).
 Private function should be tested right where they live
 
 Example:
@@ -105,9 +105,9 @@ mod test {
 
 **Integration test:**
 
-These tests live in the [tests](tests) directory.
-- [tests/lib_tests](tests/lib_tests) contains tests for the public API function
-- [tests/cog_tests](tests/cog_tests) contains CLI integration tests using the [asserd_cmd crate](https://crates.io/crates/assert_cmd)
+These tests live in the [tests](crates/cocogitto/tests) directory.
+- [tests/lib_tests](crates/cocogitto/tests/lib_tests) contains tests for the public API function
+- [tests/cog_tests](crates/cocogitto/tests/cog_tests) contains CLI integration tests using the [assert_cmd crate](https://crates.io/crates/assert_cmd)
 
 **Example:**
 ```rust
