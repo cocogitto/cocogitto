@@ -35,7 +35,7 @@ impl CommitFilters {
         } else {
             authors
                 .iter()
-                .any(|author| Some(author.as_str()) == commit.author().name())
+                .any(|author| commit.author().name() == Ok(author.as_str()))
         };
 
         filter_authors

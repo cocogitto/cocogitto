@@ -31,8 +31,8 @@ impl RepoCache {
         Self {
             refs: HashMap::new(),
             commits: HashMap::new(),
-            head: Oid::zero(),
-            first: Oid::zero(),
+            head: Oid::ZERO_SHA1,
+            first: Oid::ZERO_SHA1,
             tags: Vec::new(),
         }
     }
@@ -40,8 +40,8 @@ impl RepoCache {
     pub fn clear(&mut self) {
         self.refs.clear();
         self.commits.clear();
-        self.head = Oid::zero();
-        self.first = Oid::zero();
+        self.head = Oid::ZERO_SHA1;
+        self.first = Oid::ZERO_SHA1;
         self.tags.clear();
     }
 

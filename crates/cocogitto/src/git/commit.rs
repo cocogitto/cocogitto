@@ -70,7 +70,9 @@ impl Repository {
             ssh_sign_string(program, key, &commit_as_str)?
         } else if self.x509_sign() {
             let program = self.gpg_x509_program();
-            let user = sig.email().ok_or(Git2Error::MissingEmailInSignature)?;
+            let user = sig
+                .email()
+                .map_err(|_| Git2Error::MissingEmailInSignature)?;
             x509_gitsign(program, user, &commit_as_str)?
         } else {
             let program = self.gpg_program();
