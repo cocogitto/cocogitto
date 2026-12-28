@@ -8,11 +8,20 @@ pub mod revspec;
 pub mod revwalk;
 
 #[derive(Debug)]
-pub struct CommitIter<'repo>(Vec<(CommitInfo, Commit<'repo>)>);
+pub struct CommitIter<'repo>(Vec<(CommitInfo, Commit<'repo>)>, Option<CommitInfo>);
 
 impl<'repo> CommitIter<'repo> {
+    pub fn new(commits: Vec<(CommitInfo, Commit<'repo>)>, from: Option<CommitInfo>) -> Self {
+        CommitIter(commits, from)
+    }
+
+    /// The commit the range starts after, if the range has a lower bound
+    pub fn from(&self) -> Option<CommitInfo> {
+        self.1.clone()
+    }
+
     pub fn single(oid_of: CommitInfo, commit: Commit<'repo>) -> Self {
-        CommitIter::<'repo>(vec![(oid_of, commit)])
+        CommitIter::<'repo>(vec![(oid_of, commit)], None)
     }
 
     pub fn from_oid(&self) -> CommitInfo {

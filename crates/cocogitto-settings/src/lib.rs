@@ -564,6 +564,8 @@ pub struct Changelog {
     pub owner: Option<String>,
     /// Repository name
     pub repository: Option<String>,
+    /// Text to write for the first release in place of its commits, e.g. "Initial release."
+    pub first_release: Option<String>,
     /// Author mappings for changelog generation
     pub authors: AuthorSettings,
 }
@@ -577,6 +579,7 @@ impl Default for Changelog {
             path: PathBuf::from("CHANGELOG.md"),
             owner: None,
             repository: None,
+            first_release: None,
             authors: vec![],
         }
     }

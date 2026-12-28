@@ -26,6 +26,7 @@ impl<'a> ReleaseFixture {
                 )
                 .unwrap()
                 .into(),
+                is_first: false,
                 date: NaiveDateTime::parse_from_str("2015-09-05 23:56:04", "%Y-%m-%d %H:%M:%S")
                     .unwrap(),
                 commits: vec![],

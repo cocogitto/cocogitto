@@ -190,9 +190,29 @@ impl Template {
         version: &mut Release,
         tera: &Tera,
     ) -> Result<String, ChangelogError> {
+        let first_release = SETTINGS
+            .changelog
+            .first_release
+            .as_deref()
+            .filter(|_| version.is_first && version.version.tag.is_some());
+
+        if first_release.is_some() {
+            version.commits.clear();
+        }
+
         self.context.extend(version.to_context());
-        tera.render(self.kind.name(), &self.context)
-            .map_err(Into::into)
+        let mut release = tera.render(self.kind.name(), &self.context)?;
+
+        if let Some(text) = first_release {
+            release.truncate(release.trim_end().len());
+            if !release.is_empty() {
+                release.push_str("\n\n");
+            }
+            release.push_str(text.trim_end());
+            release.push('\n');
+        }
+
+        Ok(release)
     }
 
     pub(crate) fn with_context(mut self, context: impl ToContext) -> Self {

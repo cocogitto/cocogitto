@@ -1160,3 +1160,224 @@ fn monorepo_changelog_default_template() -> Result<()> {
 
     Ok(())
 }
+
+#[sealed_test]
+fn changelog_compare_link_starts_at_previous_tag() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        tag_prefix = "v"
+        [changelog]
+        template = "remote"
+        remote = "github.com"
+        owner = "example"
+        repository = "demo"
+    "#
+    );
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: configure cog")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.1.0"])
+        .assert()
+        .success();
+    git_commit("feat: second feature")?;
+    git_commit("fix: a fix")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.2.0"])
+        .assert()
+        .success();
+
+    // Assert
+    let changelog = fs::read_to_string("CHANGELOG.md")?;
+    let bumped = changelog
+        .lines()
+        .find(|line| line.starts_with("## [v0.2.0]"));
+    assert!(
+        bumped.is_some_and(|line| line.contains("compare/v0.1.0..v0.2.0")),
+        "{bumped:?}"
+    );
+
+    let at_tag = Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["changelog", "--at", "v0.2.0"])
+        .assert()
+        .success();
+    let at_tag = String::from_utf8_lossy(&at_tag.get_output().stdout);
+    let at_tag = at_tag.lines().find(|line| line.starts_with("## [v0.2.0]"));
+    assert!(
+        at_tag.is_some_and(|line| line.contains("compare/v0.1.0..v0.2.0")),
+        "{at_tag:?}"
+    );
+
+    Ok(())
+}
+
+#[sealed_test]
+fn first_release_links_to_its_tag() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        tag_prefix = "v"
+        [changelog]
+        template = "remote"
+        remote = "github.com"
+        owner = "example"
+        repository = "demo"
+    "#
+    );
+    let today = Utc::now().date_naive();
+    let heading = format!("## [v0.1.0](https://github.com/example/demo/tree/v0.1.0) - {today}");
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.1.0"])
+        .assert()
+        .success();
+    let bumped = fs::read_to_string("CHANGELOG.md")?;
+
+    git_commit("feat: second feature")?;
+    git_tag("v0.2.0")?;
+    let full = cog_changelog(&[])?;
+    let at_tag = cog_changelog(&["--at", "v0.1.0"])?;
+
+    // Assert
+    for changelog in [&bumped, &full, &at_tag] {
+        assert!(changelog.contains(&heading), "{changelog}");
+        assert!(changelog.contains("first feature"), "{changelog}");
+    }
+    assert!(
+        full.contains("## [v0.2.0](https://github.com/example/demo/compare/v0.1.0..v0.2.0)"),
+        "{full}"
+    );
+
+    Ok(())
+}
+
+#[sealed_test]
+fn first_release_text_replaces_its_commits() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        [changelog]
+        first_release = "Initial release."
+    "#
+    );
+    let today = Utc::now().date_naive();
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.1.0"])
+        .assert()
+        .success();
+    let first_bump = fs::read_to_string("CHANGELOG.md")?;
+
+    git_commit("feat: second feature")?;
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.2.0"])
+        .assert()
+        .success();
+    let second_bump = fs::read_to_string("CHANGELOG.md")?;
+    let full = cog_changelog(&[])?;
+    let at_tag = cog_changelog(&["--at", "0.1.0"])?;
+
+    // Assert
+    let first = format!("## 0.1.0 - {today}\n\nInitial release.\n\n");
+    for changelog in [&first_bump, &second_bump, &full] {
+        assert!(changelog.contains(&first), "{changelog}");
+        assert!(!changelog.contains("first feature"), "{changelog}");
+    }
+    for changelog in [&second_bump, &full] {
+        assert!(changelog.contains("second feature"), "{changelog}");
+    }
+    assert_eq!(at_tag.trim_end(), first.trim_end());
+
+    Ok(())
+}
+
+#[sealed_test]
+fn first_release_text_is_not_used_before_a_release() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        [changelog]
+        first_release = "Initial release."
+    "#
+    );
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+
+    // Act
+    let changelog = cog_changelog(&[])?;
+
+    // Assert
+    assert!(changelog.contains("## Unreleased"), "{changelog}");
+    assert!(changelog.contains("first feature"), "{changelog}");
+    assert!(!changelog.contains("Initial release."), "{changelog}");
+
+    Ok(())
+}
+
+#[sealed_test]
+fn first_release_text_is_used_for_each_package() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        [changelog]
+        first_release = "Initial release."
+
+        [monorepo.packages]
+        one = { path = "one" }
+        two = { path = "two" }
+    "#
+    );
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: init")?;
+    git_add("one", "one/file")?;
+    git_commit("feat: feature in one")?;
+    cog_bump_auto()?;
+    git_add("two", "two/file")?;
+    git_commit("feat: feature in two")?;
+    git_add("one more", "one/file")?;
+    git_commit("fix: fix in one")?;
+
+    // Act
+    cog_bump_auto()?;
+    let global = fs::read_to_string("CHANGELOG.md")?;
+    let one = fs::read_to_string("one/CHANGELOG.md")?;
+    let two = fs::read_to_string("two/CHANGELOG.md")?;
+
+    // Assert
+    assert_eq!(global.matches("Initial release.").count(), 1, "{global}");
+    assert_eq!(one.matches("Initial release.").count(), 1, "{one}");
+    assert!(one.contains("fix in one"), "{one}");
+    assert!(!one.contains("feature in one"), "{one}");
+    assert_eq!(two.matches("Initial release.").count(), 1, "{two}");
+    assert!(!two.contains("feature in two"), "{two}");
+
+    Ok(())
+}
+
+fn cog_changelog(args: &[&str]) -> Result<String> {
+    let changelog = Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("changelog")
+        .args(args)
+        .assert()
+        .success();
+
+    Ok(String::from_utf8(changelog.get_output().stdout.clone())?)
+}

@@ -351,6 +351,7 @@ impl CocoGitto {
             Err(_) => Release {
                 version: tag.into(),
                 from,
+                is_first: pattern.from.is_none(),
                 date: Default::default(),
                 commits: vec![],
                 previous: None,

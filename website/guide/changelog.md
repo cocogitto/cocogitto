@@ -117,7 +117,7 @@ As you can see below a changelog is generated with full links to issues, tags, d
 to the provided remote, owner and repository flags.
 
 ```markdown
-## [0.1.0](https://github.com/cocogitto/cocogitto/compare/6d014b40f552fc1ad08f574fe33355175b0783ff..0.1.0) - 2021-11-11
+## [0.1.0](https://github.com/cocogitto/cocogitto/tree/0.1.0) - 2021-11-11
 #### Features
 - implement parser specification - ([e3ff26a](https://github.com/oknozor/cocogitto/commit/e3ff26a8247b9690ce241e9843eea595bcac8d06)) - [@oknozor](https://github.com/oknozor)
 - a commit - ([78dedea](https://github.com/cocogitto/cocogitto/commit/78dedeaf5e7222cd338627f7ee982e271a3f9a4c)) - [@oknozor](https://github.com/oknozor)
@@ -190,6 +190,25 @@ While package changelogs are equivalent to standard changelogs, both monorepo an
 ```
 
 :::
+
+## The first release
+
+A first release has no earlier version to differ from, so by default its section lists every commit since the repository
+was created. To write a short text there instead, set `first_release` in `cog.toml`:
+
+```toml
+[changelog]
+first_release = "Initial release."
+```
+
+```markdown
+## 0.1.0 - 2021-11-10
+
+Initial release.
+```
+
+Later releases still list their commits. In a monorepo the text is used for the first global release and for the first
+release of each package.
 
 ## Custom templates
 

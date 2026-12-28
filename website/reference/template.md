@@ -43,7 +43,12 @@ Then use, for example:
 
 - `from`
     * **Type:** [`GitRef`](/reference/template.html#gitref)
-    * **Description:** tag name or/and git oid of the commit preceding the release
+    * **Description:** tag name or/and git oid of the commit preceding the release. For the first release this is its oldest commit.
+    * **Nullable:** `false`
+
+- `is_first`
+    * **Type:** `boolean`
+    * **Description:** is there no earlier release
     * **Nullable:** `false`
 
 - `date`
