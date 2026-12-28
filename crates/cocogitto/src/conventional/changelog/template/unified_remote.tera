@@ -1,5 +1,7 @@
 {% import "macros" as macros %}
-{% if version.tag and from.tag -%}
+{% if version.tag and is_first -%}
+    ## [{{ version.tag }}]({{repository_url ~ "/tree/" ~ version.tag}}) - {{ date | date(format="%Y-%m-%d") }}
+{% elif version.tag and from.tag -%}
     ## [{{ version.tag }}]({{repository_url ~ "/compare/" ~ from.tag ~ ".." ~ version.tag}}) - {{ date | date(format="%Y-%m-%d") }}
 {% elif version.tag and from.id -%}
     ## [{{ version.tag }}]({{repository_url ~ "/compare/" ~ from.id ~ ".." ~ version.tag}}) - {{ date | date(format="%Y-%m-%d") }}

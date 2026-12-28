@@ -1215,3 +1215,58 @@ fn changelog_compare_link_starts_at_previous_tag() -> Result<()> {
 
     Ok(())
 }
+
+#[sealed_test]
+fn first_release_links_to_its_tag() -> Result<()> {
+    // Arrange
+    let settings = indoc!(
+        r#"
+        tag_prefix = "v"
+        [changelog]
+        template = "remote"
+        remote = "github.com"
+        owner = "example"
+        repository = "demo"
+    "#
+    );
+    let today = Utc::now().date_naive();
+    let heading = format!("## [v0.1.0](https://github.com/example/demo/tree/v0.1.0) - {today}");
+    git_init()?;
+    git_add(settings, "cog.toml")?;
+    git_commit("chore: init")?;
+    git_commit("feat: first feature")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--version", "0.1.0"])
+        .assert()
+        .success();
+    let bumped = fs::read_to_string("CHANGELOG.md")?;
+
+    git_commit("feat: second feature")?;
+    git_tag("v0.2.0")?;
+    let full = cog_changelog(&[])?;
+    let at_tag = cog_changelog(&["--at", "v0.1.0"])?;
+
+    // Assert
+    for changelog in [&bumped, &full, &at_tag] {
+        assert!(changelog.contains(&heading), "{changelog}");
+        assert!(changelog.contains("first feature"), "{changelog}");
+    }
+    assert!(
+        full.contains("## [v0.2.0](https://github.com/example/demo/compare/v0.1.0..v0.2.0)"),
+        "{full}"
+    );
+
+    Ok(())
+}
+
+fn cog_changelog(args: &[&str]) -> Result<String> {
+    let changelog = Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("changelog")
+        .args(args)
+        .assert()
+        .success();
+
+    Ok(String::from_utf8(changelog.get_output().stdout.clone())?)
+}
