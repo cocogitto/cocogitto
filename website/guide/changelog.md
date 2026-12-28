@@ -191,6 +191,25 @@ While package changelogs are equivalent to standard changelogs, both monorepo an
 
 :::
 
+## The first release
+
+A first release has no earlier version to differ from, so by default its section lists every commit since the repository
+was created. To write a short text there instead, set `first_release` in `cog.toml`:
+
+```toml
+[changelog]
+first_release = "Initial release."
+```
+
+```markdown
+## 0.1.0 - 2021-11-10
+
+Initial release.
+```
+
+Later releases still list their commits. In a monorepo the text is used for the first global release and for the first
+release of each package.
+
 ## Custom templates
 
 If you are not happy with the default you can create your own changelog template.

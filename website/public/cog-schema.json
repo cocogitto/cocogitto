@@ -25,6 +25,7 @@
       "$ref": "#/$defs/Changelog",
       "default": {
         "authors": [],
+        "first_release": null,
         "owner": null,
         "package_template": null,
         "path": "CHANGELOG.md",
@@ -249,6 +250,14 @@
           "items": {
             "$ref": "#/$defs/AuthorSetting"
           }
+        },
+        "first_release": {
+          "description": "Text to write for the first release in place of its commits, e.g. \"Initial release.\"",
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null
         },
         "owner": {
           "description": "Repository owner/organization name",

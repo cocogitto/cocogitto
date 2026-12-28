@@ -52,6 +52,7 @@ branch_whitelist = []
 ```toml
 [changelog]
 authors = []
+first_release = "null"
 owner = "null"
 package_template = "null"
 path = "CHANGELOG.md"
@@ -301,6 +302,10 @@ pre_bump_hooks = []
 authors = []
 ```
 ref #/$defs/AuthorSetting
+
+### `first_release`
+- **Description :** Text to write for the first release in place of its commits, e.g. "Initial release."
+- **Type :** `String | Null`
 
 ### `owner`
 - **Description :** Repository owner/organization name
