@@ -134,10 +134,13 @@ impl CocoGitto {
         let git_dir = self.repository.get_git_dir();
         let repo_dir = self.repository.get_repo_dir().expect("git repository");
         let git_config = self.repository.0.config()?;
-        let hooks_dir = git_config
-            .get_string("core.hooksPath")
-            .map(|path| repo_dir.join(path))
-            .unwrap_or_else(|_| git_dir.join("hooks"));
+        let hooks_dir = if git_config.get_entry("core.hooksPath").is_ok() {
+            // `get_path` expands a leading `~/`, as git does
+            repo_dir.join(git_config.get_path("core.hooksPath")?)
+        } else {
+            // Linked worktrees share the hooks of the main one
+            self.repository.0.commondir().join("hooks")
+        };
 
         let edit_message = git_dir.join("COMMIT_EDITMSG");
         let edit_message = edit_message.to_string_lossy();
@@ -154,7 +157,7 @@ impl CocoGitto {
             CommitHook::PostCommit => (hooks_dir.join("post-commit"), vec![]),
         };
 
-        if hook_path.exists() {
+        if hook_path.exists() && git_hook::is_executable(&hook_path) {
             let status = git_hook::run_hook(&hook_path, &args)?;
 
             if !status.success() {

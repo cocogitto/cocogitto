@@ -463,6 +463,35 @@ fn should_run_pre_commit_hook_with_custom_hooks_path() -> Result<()> {
 }
 
 #[sealed_test]
+#[cfg(target_os = "linux")]
+fn should_expand_home_in_custom_hooks_path() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+    let home = std::env::current_dir()?.join("home");
+
+    run_cmd!(
+       git config --local core.hooksPath "~/.githooks";
+       mkdir -p $home/.githooks;
+       echo "echo 'running pre-commit hook'" > $home/.githooks/pre-commit;
+       chmod +x $home/.githooks/pre-commit;
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        .env("HOME", &home)
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("running pre-commit hook"));
+
+    Ok(())
+}
+
+#[sealed_test]
 fn should_run_shebang_pre_commit_hook() -> Result<()> {
     // Arrange
     git_init()?;
@@ -593,6 +622,66 @@ fn commit_in_git_worktree_should_work() -> Result<()> {
     // Assert
     let commit_message = git_log_head_message()?;
     assert_eq!(commit_message, "feat: worktree commit");
+
+    Ok(())
+}
+
+#[sealed_test]
+#[cfg(target_os = "linux")]
+fn should_ignore_git_hook_which_is_not_executable() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_add("content", "test_file")?;
+
+    run_cmd!(
+       echo "echo 'running pre-commit hook'; exit 1" > .git/hooks/pre-commit;
+       chmod -x .git/hooks/pre-commit;
+    )?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("test commit")
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("running pre-commit hook").not());
+
+    Ok(())
+}
+
+#[sealed_test]
+#[cfg(target_os = "linux")]
+fn should_run_git_hooks_in_linked_worktree() -> Result<()> {
+    // Arrange
+    git_init()?;
+    git_commit("feat: initial commit")?;
+
+    run_cmd!(
+       echo "echo 'running pre-commit hook'" > .git/hooks/pre-commit;
+       echo "echo 'running commit-msg hook'; cat $1" > .git/hooks/commit-msg;
+       chmod +x .git/hooks/pre-commit;
+       chmod +x .git/hooks/commit-msg;
+    )?;
+
+    let worktree_name = format!("../worktree-hooks-test-{}", std::process::id());
+    run_cmd!(git worktree add $worktree_name)?;
+    std::env::set_current_dir(&worktree_name)?;
+    git_add("worktree content", "worktree_file")?;
+
+    // Act
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .arg("commit")
+        .arg("feat")
+        .arg("worktree commit")
+        // Assert
+        .assert()
+        .success()
+        .stdout(predicates::str::contains("running pre-commit hook"))
+        .stdout(predicates::str::contains(
+            "running commit-msg hook\nfeat: worktree commit",
+        ));
 
     Ok(())
 }
