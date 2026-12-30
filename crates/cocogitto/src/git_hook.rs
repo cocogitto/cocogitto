@@ -29,6 +29,11 @@ pub(crate) fn run_hook(hook_path: &Path, args: &[String]) -> Result<ExitStatus, 
     }
 }
 
+/// git ignores hooks that are not set as executable, except on Windows.
+pub(crate) fn is_executable(hook_path: &Path) -> bool {
+    cfg!(windows) || which::which(hook_path).is_ok()
+}
+
 fn hook_spawn_error(hook_path: &Path, error: io::Error) -> Git2Error {
     Git2Error::GitHookSpawnFailed {
         path: hook_path.to_path_buf(),
