@@ -106,6 +106,7 @@ impl CocoGitto {
         let bump = format!("{} -> {}", current, next_version.prefixed_tag).green();
         info!("Bumped version: {}", bump);
 
+        print!("version={tag}");
         Ok(())
     }
 }

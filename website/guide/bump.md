@@ -60,6 +60,7 @@ Found feature commit 8e08b7
 Found bug fix commit 8bc0d2
 Found feature commit a0c905
 Bumped version: ... -> 0.1.0
+version=0.1.0
 ```
 
 If we look again at our git log:
@@ -125,6 +126,16 @@ cog bump --major --pre "beta.*" --build "foo.bar"
 i.e. it will never do an auto bump to the `1.0.0` version, even if there are breaking changes.
 That way, you can keep adding features in the development stage and decide yourself, when your API is stable.
 
+#### Reading the global tag
+
+When `cog bump` creates a global tag and all hooks succeed, the last line on stdout is
+`version=<tag>`. This includes any configured tag prefix, for example `version=v1.2.3`.
+In a monorepo, this line identifies the global tag even when several package tags point
+to the same commit.
+
+Check the command's exit status before reading the last line. Package-only bumps, dry runs
+and runs with nothing to bump omit the `version=` line.
+
 #### Dry run
 
 If you just need to get the next version number without performing the automatic bump use the `--dry-run` flag:
@@ -182,6 +193,7 @@ Found feature commit 9055d9
     Finished release [optimized] target(s) in 0.86s
 bump from 0.1.0 to 0.2.0
 Bumped version: 0.1.0 -> 0.2.0
+version=0.2.0
 ```
 
 ::: tip
@@ -295,6 +307,7 @@ Found bug fix commit a0de11
 [[ $(git rev-parse --abbrev-ref HEAD) == release/0.2.0 ]] && echo On branch release/0.2.0 || exit 1
 On branch release/0.2.0
 Bumped version: 0.2.0 -> 0.3.0
+version=0.3.0
 ```
 
 Note that for the sake of readability in this documentation, the above example use a oneliner
