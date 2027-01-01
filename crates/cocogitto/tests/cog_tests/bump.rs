@@ -6,6 +6,7 @@ use anyhow::Result;
 use assert_cmd::prelude::*;
 use cmd_lib::run_cmd;
 use indoc::indoc;
+use predicates::prelude::PredicateBooleanExt;
 use sealed_test::prelude::*;
 use speculoos::prelude::*;
 use std::path::Path;
@@ -112,7 +113,8 @@ fn auto_bump_with_prefix() -> Result<()> {
         .arg("bump")
         .arg("--auto")
         .assert()
-        .success();
+        .success()
+        .stdout("version=v2.0.0\n");
 
     assert_that!(Path::new("CHANGELOG.md")).exists();
     assert_tag_exists("v2.0.0")?;
@@ -538,6 +540,47 @@ fn bump_with_profile_hook() -> Result<()> {
 }
 
 #[sealed_test]
+fn monorepo_bump_reports_only_the_global_tag() -> Result<()> {
+    // Arrange
+    init_monorepo(r#"tag_prefix = "v""#)?;
+
+    // Act
+    let result = Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--auto"])
+        .assert();
+
+    // Assert
+    result.success().stdout("version=v0.1.0\n");
+    assert_tag_exists("one-v0.1.0")?;
+    assert_tag_exists("v0.1.0")?;
+
+    // Running again without changes must not report the previous tag.
+    Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--auto"])
+        .assert()
+        .success()
+        .stdout(predicates::str::starts_with("No conventional commits"))
+        .stdout(predicates::str::contains("version=").not());
+    Ok(())
+}
+
+#[sealed_test]
+fn failed_post_bump_hook_does_not_report_a_version() -> Result<()> {
+    // Arrange
+    init_monorepo(r#"post_bump_hooks = ["exit 1"]"#)?;
+
+    // Act
+    let result = Command::new(assert_cmd::cargo_bin!("cog"))
+        .args(["bump", "--auto"])
+        .assert();
+
+    // Assert
+    result.failure().stdout("");
+    assert_tag_exists("0.1.0")?;
+    Ok(())
+}
+
+#[sealed_test]
 fn monorepo_dry_run() -> Result<()> {
     init_monorepo("")?;
 
@@ -773,7 +816,8 @@ fn bump_monorepo_manual_increment_with_default_skip_ci_ok() -> Result<()> {
         .arg("--minor")
         .arg("--skip-ci")
         .assert()
-        .success();
+        .success()
+        .stdout("version=0.1.0\n");
 
     let commit_message = git_log_head_message()?;
 
@@ -831,7 +875,8 @@ fn bump_only_package_with_default_skip_ci_ok() -> Result<()> {
         .arg("--auto")
         .arg("--skip-ci")
         .assert()
-        .success();
+        .success()
+        .stdout("\n");
 
     let commit_message = git_log_head_message()?;
 

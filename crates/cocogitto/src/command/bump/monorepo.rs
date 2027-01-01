@@ -293,6 +293,7 @@ impl CocoGitto {
                 .hook_profile(opts.hooks_config),
         )?;
 
+        print!("version={tag}");
         Ok(())
     }
 
@@ -403,6 +404,7 @@ impl CocoGitto {
                 .hook_profile(opts.hooks_config),
         )?;
 
+        print!("version={tag}");
         Ok(())
     }
 
